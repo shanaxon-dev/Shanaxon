@@ -13,8 +13,6 @@
   },
   "files": [
     "dist",
-    "!dist/validation",
-    "!dist/validation/**",
     "!dist/core/verify*.js",
     "!dist/core/test_component.js",
     "README.md",
