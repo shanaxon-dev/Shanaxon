@@ -651,7 +651,7 @@ export class McpCompressionServer {
           const { workspaceRoot: activeWorkspaceRoot } = await this.resolveAuthorizedPath(normalizedFilePath, true);
 
           const activePromptStr = args?.activePrompt ? String(args.activePrompt) : undefined;
-          const qualityFloor = config.economics?.qualityFloor ?? config.qualityGateMinRetention ?? 0.85;
+          const qualityFloor = config.economics?.qualityFloor ?? config.qualityGateMinRetention ?? 0.80;
           const taskProfile: TaskProfile = activePromptStr ? classifyTask(activePromptStr) : {
             taskType: 'unknown',
             complexityScore: 0.5,
@@ -1347,7 +1347,7 @@ export class McpCompressionServer {
     const regularInputs = orderedInputs.filter((f) => !isFilePinned(f.filePath));
 
     const finalResults: { filePath: string; content: string; tier: string }[] = [];
-    const qualityFloor = config.economics?.qualityFloor ?? config.qualityGateMinRetention ?? 0.85;
+    const qualityFloor = config.economics?.qualityFloor ?? config.qualityGateMinRetention ?? 0.80;
     const effectiveTaskProfile: TaskProfile = intel.taskProfile || {
       taskType: 'unknown',
       complexityScore: 0.5,

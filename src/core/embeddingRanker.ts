@@ -1,5 +1,6 @@
-// @ts-ignore
-import { pipeline } from '@xenova/transformers';
+// Optional dependency: loaded lazily so Shanaxon installs and runs without native
+// modules. If `@xenova/transformers` is not installed, semantic ranking falls back
+// gracefully to BM25/default ordering.
 import { promises as fs } from 'fs';
 import * as path from 'path';
 import { computeContentHash } from './hashCache';
@@ -31,7 +32,14 @@ export class EmbeddingRanker {
     await this.loadFromDisk();
 
     try {
-      // Load local ONNX sentence transformer (all-MiniLM-L6-v2)
+      // Optional lazy load of local ONNX sentence transformer (all-MiniLM-L6-v2).
+      // Dynamic specifier prevents hard compile/runtime dependency on the optional package.
+      const optionalModule = '@xenova/transformers';
+      const transformers: any = await import(optionalModule);
+      const pipeline = transformers.pipeline ?? transformers.default?.pipeline;
+      if (typeof pipeline !== 'function') {
+        throw new Error('pipeline export unavailable');
+      }
       try {
         this.extractor = await pipeline('feature-extraction', 'Xenova/all-MiniLM-L6-v2');
       } catch {
@@ -39,7 +47,7 @@ export class EmbeddingRanker {
       }
       this.isAvailable = true;
     } catch (err) {
-      console.warn("Shanaxon EmbeddingRanker warning: ONNX model loading failed. Semantic ranking falls back to default sorting.", err);
+      console.warn("Shanaxon EmbeddingRanker warning: optional @xenova/transformers unavailable. Semantic ranking falls back to BM25/default sorting.");
       this.isAvailable = false;
     } finally {
       this.isInitialized = true;

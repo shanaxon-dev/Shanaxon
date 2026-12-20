@@ -33,7 +33,7 @@ export interface ParetoSelectorResult {
  * Evaluates candidate optimization tiers and selects the cheapest candidate that strictly satisfies quality and safety boundaries.
  */
 export function evaluateParetoTradeoff(options: ParetoSelectorOptions): ParetoSelectorResult {
-  const qualityFloor = options.qualityFloor ?? 0.85;
+  const qualityFloor = options.qualityFloor ?? 0.80;
   const minDependencyRetention = options.minDependencyRetention ?? 0.80;
   const minSymbolRetention = options.minSymbolRetention ?? 0.70;
 

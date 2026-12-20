@@ -4,11 +4,11 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Node.js Version](https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen.svg)](https://nodejs.org/)
 [![MCP Spec](https://img.shields.io/badge/MCP-1.0.0-blue.svg)](https://modelcontextprotocol.io/)
-[![Release](https://img.shields.io/badge/version-6.1.0-blue.svg)](#)
+[![Release](https://img.shields.io/badge/version-6.1.1-blue.svg)](#)
 
 **Shanaxon** is a local Model Context Protocol (MCP) server (`stdio`) and CLI toolkit that sits between AI coding agents (Claude Code, Claude Desktop, Antigravity, Gemini CLI, OpenCode, Kiro, Continue.dev) and your codebase.
 
-By combining pure-WASM `web-tree-sitter` AST compression, PageRank dependency centrality graphs, BM25 + local ONNX hybrid search, deterministic quality gates, and an economic cost-benefit gate, Shanaxon reduces redundant context tokens while protecting critical code structure and preventing negative-savings optimizations.
+By combining pure-WASM `web-tree-sitter` AST compression, PageRank dependency centrality graphs, BM25 + optional local ONNX hybrid search, deterministic quality gates, and an economic cost-benefit gate, Shanaxon reduces redundant context tokens while protecting critical code structure and preventing negative-savings optimizations.
 
 ---
 
@@ -19,8 +19,21 @@ By combining pure-WASM `web-tree-sitter` AST compression, PageRank dependency ce
 * **🔁 Reversible Compress-Cache-Retrieve (CCR)**: Compressed outputs embed `[Shanaxon:retrieve hash=...]` markers so agents can fetch exact uncompressed source on demand via `retrieve_original`.
 * **🧠 v6.0 Context Intelligence Engine**: Deterministic task classification (`analyze_task`), model-policy tier caps (`modelPolicy`), persistent architectural memory (`store_critical_memory` / `recall_critical_memory`), prompt capability equalization (`equalize_context`), multi-signal retention `QualityGate`, and agent failure-loop detection (`detect_agent_failure`).
 * **💰 v6.1 Economic Gate & Unified FinOps**: Preflight abstention (`shouldAttemptOptimization`), Pareto tier selection (`evaluateParetoTradeoff`), and net-savings gating (`evaluateEconomicGate`) backed by a unified `ModelPricingRegistry` and language-aware `Tokenizer`.
-* **⚡ SHA-256 Content-Hash AST Cache & Hybrid Search**: Persistent `.Shanaxon/cache.json` with SHA-256 invalidation plus local ONNX `Xenova/all-MiniLM-L6-v2` + BM25 hybrid ranking.
+* **⚡ SHA-256 Content-Hash AST Cache & Hybrid Search**: Persistent `.shanaxon/cache.json` with SHA-256 invalidation plus BM25 ranking (and optional local ONNX `Xenova/all-MiniLM-L6-v2` if `@xenova/transformers` is installed).
 * **🛡️ Workspace Containment & Secret Guardrails**: Enforces lexical + symlink `realpath` containment inside workspace roots and blocks `.env*`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `id_rsa`, `id_ed25519`, `*secret*`, and `*credential*` paths.
+
+---
+
+## 🎯 Built for Tight Token Budgets
+
+If you keep hitting plan limits, rate limits, or context-window ceilings:
+
+* **Safe `normal` tier**: strips license headers, non-essential comments, blank lines, and trailing whitespace while preserving code, doc comments, configured patterns (`TODO`, `FIXME`, etc.), and safety comments (`IMPORTANT`, `CRITICAL`, `DO NOT`, `MUST`, `WARNING`, `SECURITY`). Typical savings: 3–10% with zero semantic change.
+* **`medium` tier**: additionally elides control-flow (`if`/`for`/`while`/`try`/`switch`) block bodies while keeping function signatures, types, imports, and top-level statements. Typical savings: 40–70% on real source files, and the output remains syntactically parseable.
+* **Reversible by design**: medium/aggressive outputs include a `[shanaxon:retrieve hash=...]` marker so the agent can call `retrieve_original` at any time to fetch the exact uncompressed source.
+* **Hard budgets**: pass `maxTokenBudget` (or set `SHANAXON_MAX_BUDGET`) to automatically escalate tiers and stay inside the budget.
+* **Unknown models still work**: if your model/plan is not in the pricing registry, Shanaxon falls back to token-savings economics instead of refusing to optimize.
+* **Quality gate**: every optimization is scored on API-surface retention, full identifier retention, import/dependency retention, signature-parameter retention, and constraint comments. Unsafe elisions are rejected automatically.
 
 ---
 
@@ -33,7 +46,7 @@ npx shanaxon-mcp init
 # or non-interactive:
 npx shanaxon-mcp init --yes
 ```
-This creates `.Shanaxon.json` with v6.1 intelligence and economics defaults and registers Shanaxon in `.mcp/config.json`, `.gemini/mcp.json`, and your OS Claude Desktop config.
+This creates `.shanaxon.json` with v6.1 intelligence and economics defaults and registers Shanaxon in `.mcp/config.json`, `.gemini/mcp.json`, and your OS Claude Desktop config.
 
 ### 2. Connect to your AI Agent (`stdio` MCP Transport)
 
@@ -70,7 +83,7 @@ This creates `.Shanaxon.json` with v6.1 intelligence and economics defaults and 
 | Command | Description |
 |---|---|
 | `Shanaxon` | Starts the MCP server over `stdio` (default for IDE/agent clients). |
-| `Shanaxon init [--yes \| -y]` | Generates `.Shanaxon.json` and registers workspace/IDE MCP configs. |
+| `Shanaxon init [--yes \| -y]` | Generates `.shanaxon.json` and registers workspace/IDE MCP configs. |
 | `Shanaxon benchmark` | Benchmarks multi-tier AST compression against `./src` in the current workspace. |
 | `Shanaxon export [--format json\|csv] [--out <file>]` | Exports `telemetry_ledger.json` to JSON or CSV. |
 | `Shanaxon dashboard [--port 3333]` | Starts the local web analytics dashboard (`http://localhost:3333`). |
@@ -88,7 +101,7 @@ This creates `.Shanaxon.json` with v6.1 intelligence and economics defaults and 
 | `read_optimized_file` | Reads and optimizes a single source file with AST compression, quality gate, economic gate, and CCR marker injection. | `filePath`, `compressionTier`, `maxTokenBudget` |
 | `get_file_diff_context` | Extracts uncommitted git diff hunks with configurable context lines. | `filePath`, `contextLines` |
 | `get_blast_radius` | Computes N-hop forward and reverse dependency impact for changing a file. | `filePath`, `maxHops` |
-| `reindex_workspace` | Crawls workspace files, rebuilds the AST import graph, and warms `.Shanaxon/cache.json`. | *None* |
+| `reindex_workspace` | Crawls workspace files, rebuilds the AST import graph, and warms `.shanaxon/cache.json`. | *None* |
 | `retrieve_original` | Restores original uncompressed source from a `[Shanaxon:retrieve hash=...]` marker. | `hash` |
 
 ### Prompt, Schema & Output Compression
@@ -113,11 +126,11 @@ This creates `.Shanaxon.json` with v6.1 intelligence and economics defaults and 
 | `get_token_savings_report` | Renders an ASCII telemetry ledger summary with `ModelPricingRegistry` cost estimates. | *None* |
 | `get_context_receipt` | Returns the session audit summary of all file/map context receipts. | *None* |
 | `get_optimization_receipt` | Returns the latest v6.1 `OptimizationReceipt` (tokens, quality score, and net economics). | *None* |
-| `run_benchmark` | Executes the 45-scenario deterministic intelligence & economics benchmark suite. | *None* |
+| `run_benchmark` | Executes the 50-scenario deterministic intelligence & economics benchmark suite. | *None* |
 
 ---
 
-## ⚙️ Configuration (`.Shanaxon.json` & `Shanaxon_*` Env Vars)
+## ⚙️ Configuration (`.shanaxon.json` & `SHANAXON_*` Env Vars)
 
 ```json
 {
@@ -130,29 +143,29 @@ This creates `.Shanaxon.json` with v6.1 intelligence and economics defaults and 
   "enableCapabilityEqualization": true,
   "enableCriticalMemory": true,
   "enableQualityGate": true,
-  "qualityGateMinRetention": 0.85,
+  "qualityGateMinRetention": 0.80,
   "economics": {
     "enabled": true,
     "optimizerCostMode": "estimated",
     "optimizerCostPerSecond": 0.001,
     "minimumSavingsUsd": 0.00001,
-    "minimumSavingsPercent": 2.0,
-    "qualityFloor": 0.85,
+    "minimumSavingsPercent": 1.0,
+    "qualityFloor": 0.80,
     "trackRetries": true,
     "enablePreflight": true
   },
   "alwaysInclude": ["src/types/**/*.ts"],
   "preserveCommentPatterns": ["TODO", "FIXME", "@api", "@public"],
   "cacheStrategy": "disk",
-  "cachePath": ".Shanaxon/cache.json",
+  "cachePath": ".shanaxon/cache.json",
   "telemetryRotationLimit": 500
 }
 ```
 
 ### Environment Variable Overrides
-- **Compression & Caching**: `Shanaxon_DEFAULT_TIER`, `Shanaxon_MAX_BUDGET`, `Shanaxon_SHOW_INLINE_SUMMARY`, `Shanaxon_SEMANTIC_RANKING`, `Shanaxon_GIT_AWARE_TIERS`, `Shanaxon_USAGE_LEARNING`, `Shanaxon_CACHE_STRATEGY`, `Shanaxon_CACHE_PATH`
-- **Intelligence & Tenancy**: `Shanaxon_ACTIVE_MODEL`, `Shanaxon_PRICING_MODEL`, `Shanaxon_INTELLIGENCE_PIPELINE`, `Shanaxon_CAPABILITY_EQUALIZATION`, `Shanaxon_CRITICAL_MEMORY`, `Shanaxon_QUALITY_GATE`, `Shanaxon_MEMORY_PATH`, `Shanaxon_TENANT_ID`, `Shanaxon_ORG_ID`
-- **Economics Gate**: `Shanaxon_ECONOMICS_ENABLED`, `Shanaxon_MIN_SAVINGS_USD`, `Shanaxon_MIN_SAVINGS_PCT`, `Shanaxon_QUALITY_FLOOR`, `Shanaxon_OPTIMIZER_COST_PER_SECOND`
+- **Compression & Caching**: `SHANAXON_DEFAULT_TIER`, `SHANAXON_MAX_BUDGET`, `SHANAXON_SHOW_INLINE_SUMMARY`, `SHANAXON_SEMANTIC_RANKING`, `SHANAXON_GIT_AWARE_TIERS`, `SHANAXON_USAGE_LEARNING`, `SHANAXON_CACHE_STRATEGY`, `SHANAXON_CACHE_PATH`
+- **Intelligence & Tenancy**: `SHANAXON_ACTIVE_MODEL`, `SHANAXON_PRICING_MODEL`, `SHANAXON_INTELLIGENCE_PIPELINE`, `SHANAXON_CAPABILITY_EQUALIZATION`, `SHANAXON_CRITICAL_MEMORY`, `SHANAXON_QUALITY_GATE`, `SHANAXON_MEMORY_PATH`, `SHANAXON_TENANT_ID`, `SHANAXON_ORG_ID`
+- **Economics Gate**: `SHANAXON_ECONOMICS_ENABLED`, `SHANAXON_MIN_SAVINGS_USD`, `SHANAXON_MIN_SAVINGS_PCT`, `SHANAXON_QUALITY_FLOOR`, `SHANAXON_OPTIMIZER_COST_PER_SECOND`
 
 ---
 

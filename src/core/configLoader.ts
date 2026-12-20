@@ -8,8 +8,8 @@ const DEFAULT_ECONOMICS_CONFIG: EconomicsConfig = {
   optimizerCostPerSecond: 0.001,
   optimizerComputeCostPerMs: 0.000001,
   minimumSavingsUsd: 0.00001,
-  minimumSavingsPercent: 2.0,
-  qualityFloor: 0.85,
+  minimumSavingsPercent: 1.0,
+  qualityFloor: 0.80,
   trackRetries: true,
   enablePreflight: true
 };
@@ -37,7 +37,7 @@ const DEFAULT_CONFIG: WorkspaceConfig = {
   enableCapabilityEqualization: true,
   enableCriticalMemory: true,
   enableQualityGate: true,
-  qualityGateMinRetention: 0.85,
+  qualityGateMinRetention: 0.80,
   memoryPath: '.shanaxon/memory.json',
   maxMemoryEntries: 500,
   tenantId: 'local',

@@ -112,24 +112,32 @@ export class CodeCompressionEngine {
       }
       const root = tree.rootNode;
 
+      const isPythonLike = (() => {
+        const info = getLanguageInfoForFile(filePath);
+        return path.extname(filePath).toLowerCase() === '.py' ||
+          (info?.grammarName || '').toLowerCase().includes('python');
+      })();
+      const blockElision = isPythonLike ? ' ... ' : ' /* ... */ ';
+
       if (tier === 'normal') {
-        // Strip license headers even in normal tier, but keep all code lines
+        // Safe tier: strip license headers, blank lines, trailing whitespace, and
+        // non-essential comments while preserving docs, configured patterns, and
+        // safety/constraint comments. All code tokens remain intact.
         const replacements: { start: number; end: number; text: string }[] = [];
         const cleanComments = (node: Parser.SyntaxNode) => {
-          if (node.type.includes('comment') && this.isLicenseHeader(node)) {
-            replacements.push({ start: node.startIndex, end: node.endIndex, text: '' });
+          if (node.type.includes('comment')) {
+            if (this.isLicenseHeader(node) || !this.shouldPreserveComment(node.text)) {
+              replacements.push({ start: node.startIndex, end: node.endIndex, text: '' });
+            }
+            return;
           }
           for (let i = 0; i < node.childCount; i++) {
             cleanComments(node.child(i)!);
           }
         };
         cleanComments(root);
-        
-        replacements.sort((a, b) => b.start - a.start);
-        let cleanedCode = code;
-        for (const r of replacements) {
-          cleanedCode = cleanedCode.slice(0, r.start) + r.text + cleanedCode.slice(r.end);
-        }
+
+        const cleanedCode = this.applyReplacements(code, replacements);
         return this.fallbackCompress(cleanedCode, 'normal');
       }
 
@@ -144,30 +152,12 @@ export class CodeCompressionEngine {
 
         // Smart Comment Handling
         if (type.includes('comment')) {
-          if (isLicense(node)) {
+          if (isLicense(node) || !this.shouldPreserveComment(node.text)) {
             replacements.push({
               start: node.startIndex,
               end: node.endIndex,
               text: ''
             });
-            return;
-          }
-
-          if (tier === 'medium' || tier === 'aggressive') {
-            // Keep JSDoc (/** ... */) or Rust/C# triple-slash (/// ...)
-            const isDocComment = node.text.startsWith('/**') || node.text.startsWith('///');
-            if (!isDocComment) {
-              const config = getConfig();
-              const preservePatterns = config.preserveCommentPatterns || [];
-              const isPreserved = preservePatterns.some((pattern) => node.text.includes(pattern));
-              if (!isPreserved) {
-                replacements.push({
-                  start: node.startIndex,
-                  end: node.endIndex,
-                  text: ''
-                });
-              }
-            }
           }
           return;
         }
@@ -204,7 +194,7 @@ export class CodeCompressionEngine {
               replacements.push({
                 start: firstChild.endIndex,
                 end: lastChild.startIndex,
-                text: ' ... '
+                text: blockElision
               });
             } else if (docstringNode) {
               replacements.push({
@@ -227,7 +217,7 @@ export class CodeCompressionEngine {
             replacements.push({
               start: bodyNode.startIndex,
               end: bodyNode.endIndex,
-              text: '...'
+              text: isPythonLike ? '...' : '/* ... */ undefined'
             });
             return;
           }
@@ -239,10 +229,13 @@ export class CodeCompressionEngine {
               if (child.type === 'variable_declarator') {
                 const valueNode = child.child(child.childCount - 1);
                 if (valueNode && (valueNode.type === 'object' || valueNode.type === 'array' || valueNode.type.startsWith('jsx_'))) {
+                  let placeholder = '{ /* ... */ }';
+                  if (valueNode.type === 'array') placeholder = '[ /* ... */ ]';
+                  else if (valueNode.type.startsWith('jsx_')) placeholder = 'null /* ... */';
                   replacements.push({
                     start: valueNode.startIndex,
                     end: valueNode.endIndex,
-                    text: valueNode.type === 'array' ? '[...]' : '{...}'
+                    text: placeholder
                   });
                   collapsedAny = true;
                 }
@@ -260,7 +253,7 @@ export class CodeCompressionEngine {
               replacements.push({
                 start: openTag.endIndex,
                 end: closeTag.startIndex,
-                text: '...'
+                text: '{/* ... */}'
               });
             }
             return;
@@ -290,7 +283,7 @@ export class CodeCompressionEngine {
                   replacements.push({
                     start: first.endIndex,
                     end: last.startIndex,
-                    text: ' ... '
+                    text: blockElision
                   });
                 } else {
                   replacements.push({
@@ -308,7 +301,7 @@ export class CodeCompressionEngine {
                     replacements.push({
                       start: first.endIndex,
                       end: last.startIndex,
-                      text: ' ... '
+                      text: blockElision
                     });
                   } else {
                     replacements.push({
@@ -332,19 +325,63 @@ export class CodeCompressionEngine {
 
       traverse(root, true);
 
-      replacements.sort((a, b) => b.start - a.start);
-      let compressedCode = code;
-      for (const r of replacements) {
-        if (r.start >= 0 && r.end <= compressedCode.length && r.start <= r.end) {
-          compressedCode =
-            compressedCode.slice(0, r.start) + r.text + compressedCode.slice(r.end);
-        }
-      }
+      const compressedCode = this.applyReplacements(code, replacements);
 
       return this.fallbackCompress(compressedCode, 'normal');
     } catch {
       return this.fallbackCompress(code, tier);
     }
+  }
+
+  /**
+   * Applies non-overlapping text replacements safely.
+   * Replacements are sorted ascending by start offset (outer range first on ties),
+   * then any range nested inside an already-accepted replacement is dropped.
+   * This prevents stale-offset corruption when eliding nested control-flow blocks.
+   */
+  private applyReplacements(
+    code: string,
+    replacements: Array<{ start: number; end: number; text: string }>
+  ): string {
+    const sorted = replacements
+      .filter((r) => r.start >= 0 && r.end <= code.length && r.start <= r.end)
+      .sort((a, b) => (a.start - b.start) || (b.end - a.end));
+
+    const chosen: Array<{ start: number; end: number; text: string }> = [];
+    let lastEnd = -1;
+    for (const r of sorted) {
+      // Zero-width insertions at the cursor are allowed; ranges starting before
+      // the end of the previous accepted range are nested/overlapping and skipped.
+      if (chosen.length > 0 && r.start < lastEnd) continue;
+      chosen.push(r);
+      lastEnd = r.end;
+    }
+
+    if (chosen.length === 0) return code;
+
+    let out = '';
+    let cursor = 0;
+    for (const r of chosen) {
+      out += code.slice(cursor, r.start) + r.text;
+      cursor = r.end;
+    }
+    out += code.slice(cursor);
+    return out;
+  }
+
+  /**
+   * Returns true when a comment must be preserved during compression:
+   * doc comments (JSDoc / triple-slash), configured preserve patterns, and
+   * safety/constraint comments that carry critical implementation guidance.
+   */
+  private shouldPreserveComment(commentText: string): boolean {
+    const trimmed = commentText.trim();
+    if (trimmed.startsWith('/**') || trimmed.startsWith('///')) return true;
+    const config = getConfig();
+    const preservePatterns = config.preserveCommentPatterns || [];
+    if (preservePatterns.some((pattern) => commentText.includes(pattern))) return true;
+    if (/IMPORTANT|CRITICAL|DO NOT|MUST\b|WARNING|SECURITY/i.test(commentText)) return true;
+    return false;
   }
 
   private isLicenseHeader(node: Parser.SyntaxNode): boolean {
@@ -365,37 +402,34 @@ export class CodeCompressionEngine {
       .map((line) => line.trimEnd())
       .filter((line) => line.length > 0);
 
-    if (tier === 'normal') {
-      return cleanedLines.join('\n');
-    }
-
     const config = getConfig();
     const preservePatterns = config.preserveCommentPatterns || [];
 
     const isPreservedComment = (lineText: string): boolean => {
       const trimmed = lineText.trim();
       if (trimmed.startsWith('///') || trimmed.startsWith('/**')) return true;
-      return preservePatterns.some((pattern) => trimmed.includes(pattern));
+      if (preservePatterns.some((pattern) => trimmed.includes(pattern))) return true;
+      if (/IMPORTANT|CRITICAL|DO NOT|MUST\b|WARNING|SECURITY/i.test(trimmed)) return true;
+      return false;
     };
 
-    if (tier === 'medium') {
-      const filtered = cleanedLines.filter((line) => {
-        const trimmed = line.trim();
-        if (trimmed.startsWith('//') || trimmed.startsWith('#')) {
-          return isPreservedComment(trimmed);
-        }
-        return true;
-      });
-      return filtered.join('\n');
-    }
-
-    // Aggressive tier: filter comments + strip debug logging statements
-    const debugRegex = /^\s*(console\.(log|debug|trace)|print\(|fmt\.Print)/;
-    const filtered = cleanedLines.filter((line) => {
+    // All tiers drop non-essential comment lines (safe, semantics-preserving).
+    const withoutComments = cleanedLines.filter((line) => {
       const trimmed = line.trim();
       if (trimmed.startsWith('//') || trimmed.startsWith('#')) {
         return isPreservedComment(trimmed);
       }
+      return true;
+    });
+
+    if (tier === 'normal' || tier === 'medium') {
+      return withoutComments.join('\n');
+    }
+
+    // Aggressive tier: also strip debug logging statements
+    const debugRegex = /^\s*(console\.(log|debug|trace)|print\(|fmt\.Print)/;
+    const filtered = withoutComments.filter((line) => {
+      const trimmed = line.trim();
       if (debugRegex.test(trimmed)) {
         return false;
       }

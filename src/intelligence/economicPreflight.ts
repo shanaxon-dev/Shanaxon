@@ -21,7 +21,8 @@ export interface PreflightDecision {
     | 'TOO_SMALL_REQUEST'
     | 'BASELINE_ALREADY_EFFICIENT'
     | 'PROJECTED_NEGATIVE_SAVINGS'
-    | 'UNKNOWN_PRICING';
+    | 'UNKNOWN_PRICING'
+    | 'TOKEN_SAVINGS_PRIORITY';
 }
 
 /**
@@ -40,16 +41,18 @@ export function shouldAttemptOptimization(options: PreflightOptions): PreflightD
   const pricingStatus = registry.getPricingStatus(options.provider, options.model);
 
   if (pricingStatus === 'PRICE_UNAVAILABLE') {
+    // Token-constrained users (plan/quota caps) benefit from token reduction even
+    // when USD pricing for the model is unknown. Proceed with token-based gating.
     return {
-      shouldOptimize: false,
-      reason: 'UNKNOWN_PRICING',
+      shouldOptimize: true,
+      reason: 'TOKEN_SAVINGS_PRIORITY',
     };
   }
 
   const estRatio = options.estimatedCompressionRatio ?? 0.5;
   const estLatency = options.estimatedOptimizerLatencyMs ?? 10;
   const minSavingsUsd = options.minimumSavingsUsd ?? 0.00001;
-  const minSavingsPct = options.minimumSavingsPercent ?? 2.0;
+  const minSavingsPct = options.minimumSavingsPercent ?? 1.0;
   const estOutputTokens = Math.max(100, Math.ceil(options.baselineInputTokens * 0.05));
 
   const baselineEst = calculateModelCost({
