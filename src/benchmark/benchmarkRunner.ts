@@ -1,3 +1,4 @@
+import * as path from 'path';
 import { classifyTask } from '../intelligence/taskUnderstanding';
 import { adjustTierForModel, getModelPolicy } from '../intelligence/modelPolicy';
 import { deleteMemory, listMemory, recallMemory, storeMemory } from '../intelligence/criticalMemory';
@@ -13,7 +14,7 @@ import { evaluateParetoTradeoff, OptimizationCandidate } from '../intelligence/p
 import { evaluateEconomicGate } from '../intelligence/economicGate';
 import { AttemptTracker } from '../intelligence/attemptTracker';
 import { createOptimizationReceipt } from '../intelligence/optimizationMetadata';
-import { runTokenAccuracyValidation } from '../validation/tokenAccuracyValidator';
+import { runTokenEstimatorComparison } from '../validation/tokenAccuracyValidator';
 import { CorpusBuilder } from '../validation/corpusBuilder';
 import { evaluateQuality } from '../validation/qualityEvaluator';
 import { OptimizerCalibrator } from '../validation/optimizerCalibrator';
@@ -21,6 +22,7 @@ import { ProviderUsageCapturer } from '../telemetry/providerUsageCapturer';
 import { EconomicsAggregator } from '../intelligence/economicsAggregator';
 import { EconomicValidator } from '../validation/economicValidator';
 import { runRealWorldValidationBenchmark } from '../validation/realWorldBenchmark';
+import { CodeCompressionEngine } from '../core/parser';
 
 
 export interface BenchmarkResult {
@@ -36,7 +38,7 @@ export interface BenchmarkResult {
 }
 
 /**
- * Runs the complete Tokenist 22-scenario benchmark suite validating context intelligence, memory,
+ * Runs the complete Shanaxon 50-scenario benchmark suite validating context intelligence, memory,
  * quality gate multi-signal safety, model policy, and classification components.
  */
 export async function runBenchmarkSuite(workspaceRoot: string): Promise<BenchmarkResult> {
@@ -499,23 +501,33 @@ export async function runBenchmarkSuite(workspaceRoot: string): Promise<Benchmar
     details: `Calculated retry cost for 2 failed attempts: ${retryCost35}`
   });
 
-  // Scenario 36: Token Count Calibration Engine
-  const calib36 = await runTokenAccuracyValidation(workspaceRoot);
+  // Scenario 36: Local Token Estimator Comparison (heuristic vs heuristic)
+  const calib36 = await runTokenEstimatorComparison(workspaceRoot);
   results.push({
     scenarioId: 'SCENARIO_36',
-    title: 'Token Count Calibration Engine',
-    passed: calib36.sampledFilesCount > 0 && calib36.recommendedCounter === 'tokenizer',
-    details: `Sampled files: ${calib36.sampledFilesCount}, Recommended counter: ${calib36.recommendedCounter}`
+    title: 'Local Token Estimator Comparison (Heuristic vs Heuristic)',
+    passed:
+      calib36.sampledFilesCount > 0 &&
+      calib36.recommendedEstimator === 'structure-aware-heuristic' &&
+      calib36.groundTruthExternalTokenizerUsed === false,
+    details: `Sampled files: ${calib36.sampledFilesCount}, Recommended estimator: ${calib36.recommendedEstimator}, External tokenizer: ${calib36.groundTruthExternalTokenizerUsed}`
   });
 
-  // Scenario 37: Dual-Corpus Provenance Tracking (60/40 Split)
+  // Scenario 37: Local Corpus Provenance Tracking
   const corpusBuilder37 = new CorpusBuilder(workspaceRoot);
   const corpus37 = await corpusBuilder37.buildAndSaveCorpus();
+  const local37 = corpus37.tasks.filter(t => t.provenance.provenanceType === 'local_workspace_snapshot').length;
+  const synthetic37 = corpus37.tasks.filter(t => t.provenance.provenanceType === 'synthetic_fixture').length;
   results.push({
     scenarioId: 'SCENARIO_37',
-    title: 'Dual-Corpus Provenance Tracking (60/40 Split)',
-    passed: corpus37.totalTasks === 200 && corpus37.tokenistRepoRatioPct === 60.0 && corpus37.tasks[130].provenance.commitSha !== undefined,
-    details: `Total tasks: ${corpus37.totalTasks}, Ratio: ${corpus37.tokenistRepoRatioPct}% / ${corpus37.externalRepoRatioPct}%`
+    title: 'Local Corpus Provenance Tracking',
+    passed:
+      corpus37.totalTasks === 200 &&
+      local37 + synthetic37 === corpus37.totalTasks &&
+      Math.abs(corpus37.localWorkspaceRatioPct + corpus37.syntheticFixtureRatioPct - 100) < 0.2 &&
+      corpus37.tasks[130].provenance.provenanceType === 'synthetic_fixture' &&
+      typeof corpus37.provenanceNote === 'string',
+    details: `Total tasks: ${corpus37.totalTasks}, Provenance: ${local37} local snapshots (${corpus37.localWorkspaceRatioPct}%) / ${synthetic37} synthetic (${corpus37.syntheticFixtureRatioPct}%)`
   });
 
   // Scenario 38: Deterministic Quality Evaluator Structural Scoring
@@ -532,20 +544,24 @@ export async function runBenchmarkSuite(workspaceRoot: string): Promise<Benchmar
     details: `Method: ${qual38.evaluationMethod}, Score: ${qual38.finalQualityScore}`
   });
 
-  // Scenario 39: Hybrid Quality Evaluator Opt-In LLM Judge Cost Isolation
-  process.env.SHANAXON_ENABLE_LLM_JUDGE = 'true';
+  // Scenario 39: Opt-In Local Heuristic Proxy (No External API Cost)
+  process.env.SHANAXON_ENABLE_HEURISTIC_PROXY = 'true';
   const qual39 = await evaluateQuality({
     taskId: 'task_39',
     tier: 'medium',
     originalText: 'class User { name: string; }',
     compressedText: 'class User { name: string; }',
   });
-  delete process.env.SHANAXON_ENABLE_LLM_JUDGE;
+  delete process.env.SHANAXON_ENABLE_HEURISTIC_PROXY;
   results.push({
     scenarioId: 'SCENARIO_39',
-    title: 'Hybrid Quality Evaluator Opt-In LLM Judge Cost Isolation',
-    passed: qual39.evaluationMethod === 'hybrid' && qual39.evaluationCostUsd > 0 && qual39.llmJudge !== undefined,
-    details: `Method: ${qual39.evaluationMethod}, Evaluation Cost: $${qual39.evaluationCostUsd}`
+    title: 'Opt-In Local Heuristic Proxy (No External API Cost)',
+    passed:
+      qual39.evaluationMethod === 'deterministic_with_heuristic_proxy' &&
+      qual39.evaluationCostUsd === 0 &&
+      qual39.heuristicProxy !== undefined &&
+      qual39.heuristicProxy.externalApiCalled === false,
+    details: `Method: ${qual39.evaluationMethod}, Evaluation Cost: $${qual39.evaluationCostUsd}, Evaluator: ${qual39.heuristicProxy?.evaluator}`
   });
 
   // Scenario 40: Optimizer Calibrator Hardware Metrics
@@ -611,7 +627,17 @@ export async function runBenchmarkSuite(workspaceRoot: string): Promise<Benchmar
   const res44 = await validator43.validateTask({
     id: 'task_44_tiny',
     title: 'Tiny Prompt Abstention',
-    provenance: { repository: 'Darshitakhanna/tokenist', commitSha: 'v6.0', license: 'MIT', language: 'typescript', projectSize: 'small', taskType: 'one_off_query', workloadType: 'minimal' },
+    provenance: {
+      provenanceType: 'synthetic_fixture',
+      repository: 'synthetic-fixture',
+      commitSha: 'synthetic-fixture-v1',
+      license: 'synthetic',
+      language: 'typescript',
+      projectSize: 'small',
+      taskType: 'one_off_query',
+      workloadType: 'minimal',
+      sourceNote: 'Self-contained synthetic minimal fixture generated locally in benchmark scenario 44.',
+    },
     rawContent: 'let x = 1;',
     taskQuery: 'Check variable value',
     expectedMinQualityScore: 0.90,
@@ -630,6 +656,112 @@ export async function runBenchmarkSuite(workspaceRoot: string): Promise<Benchmar
     title: 'Full Validation Suite Orchestration',
     passed: corpus37.tasks.length === 200,
     details: `Verified 200 validation corpus tasks ready for real-world benchmark execution.`
+  });
+
+  // Scenario 46: Signature Extraction Ignores Control-Flow Conditions
+  const qgSig46 = evaluateQualityGate(
+    'function compute(flag: boolean, other: boolean) {\n  if (flag && other) {\n    console.log(flag);\n  }\n  return flag;\n}',
+    'function compute(flag: boolean, other: boolean) {\n  if (flag && other) { /* ... */ }\n  return flag;\n}',
+    task4,
+    'medium',
+    0.80
+  );
+  results.push({
+    scenarioId: 'SCENARIO_46',
+    title: 'Signature Extraction Ignores Control-Flow Conditions',
+    passed: qgSig46.signals?.signatureScore === 1 && qgSig46.passed,
+    details: `Signature retention: ${qgSig46.signals?.signatureScore}, Score: ${qgSig46.score}`
+  });
+
+  // Scenario 47: Nested Control-Flow Elision Integrity (No Overlapping-Edit Corruption)
+  const engine47 = new CodeCompressionEngine();
+  await engine47.init();
+  const nestedSample47 = `function calc(items: number[], taxRate: number) {
+  for (const item of items) {
+    if (item > 0) {
+      console.log(item);
+    }
+  }
+  const withTax = items.reduce((a, b) => a + b, 0) * (1 + taxRate);
+  return withTax;
+}`;
+  const compressed47 = await engine47.compress(nestedSample47, path.join(workspaceRoot, 'sample47.ts'), 'medium');
+  let parseOk47 = false;
+  const parser47 = engine47.getParser();
+  const lang47 = engine47.getLoadedLanguages().get('typescript');
+  if (parser47 && lang47) {
+    parser47.setLanguage(lang47);
+    const tree47 = parser47.parse(compressed47);
+    parseOk47 = typeof tree47?.rootNode.hasError === 'function'
+      ? !tree47.rootNode.hasError()
+      : !tree47?.rootNode.hasError;
+  }
+  results.push({
+    scenarioId: 'SCENARIO_47',
+    title: 'Nested Control-Flow Elision Integrity (No Overlapping-Edit Corruption)',
+    passed:
+      compressed47.includes('const withTax = items.reduce') &&
+      compressed47.includes('return withTax;') &&
+      compressed47.includes('/* ... */') &&
+      parseOk47,
+    details: `Contains intact statements: ${compressed47.includes('return withTax;')}, Parses cleanly: ${parseOk47}`
+  });
+
+  // Scenario 48: Normal Tier Safe Optimization Preserves Safety Comments & Docs
+  const sample48 = `/* MIT License */
+// plain helper comment
+/** JSDoc contract */
+// IMPORTANT: DO NOT REMOVE SECURITY VALIDATION
+export function verify(token: string): boolean {
+  return token.length > 10;
+}`;
+  const compressed48 = await engine47.compress(sample48, path.join(workspaceRoot, 'sample48.ts'), 'normal');
+  results.push({
+    scenarioId: 'SCENARIO_48',
+    title: 'Normal Tier Safe Optimization Preserves Safety Comments & Docs',
+    passed:
+      !compressed48.includes('plain helper comment') &&
+      compressed48.includes('JSDoc contract') &&
+      compressed48.includes('IMPORTANT: DO NOT REMOVE SECURITY VALIDATION') &&
+      !compressed48.includes('MIT License') &&
+      compressed48.includes('return token.length > 10;'),
+    details: `Plain comment removed: ${!compressed48.includes('plain helper comment')}, Safety comment kept: ${compressed48.includes('IMPORTANT')}`
+  });
+
+  // Scenario 49: Unknown Model Pricing Falls Back to Token-Savings Economics
+  const preflight49 = shouldAttemptOptimization({ baselineInputTokens: 1000, model: 'mystery-local-model' });
+  const baseline49 = { inputTokens: 1000, outputTokens: 100, inputCost: 0, outputCost: 0, retryCost: 0, totalCost: 0, pricingStatus: 'PRICE_UNAVAILABLE' as const };
+  const candidate49: OptimizationCandidate = {
+    tier: 'medium', inputTokens: 500, estimatedOutputTokens: 100, qualityScore: 0.9,
+    criticalInformationLoss: 0, dependencyRetention: 0.95, symbolRetention: 0.95, evidenceCoverage: 1.0,
+    estimatedModelCost: 0, optimizerCost: 0.0001, totalProjectedCost: 0.0001
+  };
+  const opt49 = { latencyMs: 1, cost: 0.0001, mode: 'estimated' as const, confidence: 'estimated' as const };
+  const gate49 = evaluateEconomicGate({ baseline: baseline49, selectedCandidate: candidate49, optimizer: opt49 });
+  results.push({
+    scenarioId: 'SCENARIO_49',
+    title: 'Unknown Model Pricing Falls Back to Token-Savings Economics',
+    passed:
+      preflight49.shouldOptimize === true &&
+      preflight49.reason === 'TOKEN_SAVINGS_PRIORITY' &&
+      gate49.decision === 'OPTIMIZE' &&
+      gate49.savingsPercent === 50,
+    details: `Preflight: ${preflight49.reason}, Gate: ${gate49.decision} (${gate49.savingsPercent}% token savings)`
+  });
+
+  // Scenario 50: Quality Gate Does Not Penalize Safe Comment Removal
+  const qg50 = evaluateQualityGate(
+    '// header note\nexport function add(a: number, b: number): number {\n  // sum two values\n  return a + b;\n}',
+    'export function add(a: number, b: number): number {\n  return a + b;\n}',
+    task4,
+    'normal',
+    0.80
+  );
+  results.push({
+    scenarioId: 'SCENARIO_50',
+    title: 'Quality Gate Does Not Penalize Safe Comment Removal',
+    passed: qg50.passed && qg50.signals?.symbolScore === 1 && qg50.signals?.signatureScore === 1,
+    details: `Score: ${qg50.score}, Symbol: ${qg50.signals?.symbolScore}, Signature: ${qg50.signals?.signatureScore}`
   });
 
   const passedScenarios = results.filter(r => r.passed).length;

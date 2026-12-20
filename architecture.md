@@ -1,402 +1,215 @@
-# System Architecture & Technical Design Document
-## Project Name: Tokenist — Open-Source Local Token Optimizer Layer
-## Version: 4.0.0 — Distribution, Intelligence & Enterprise Edition
-## Date: July 14, 2026
+# System Architecture & Technical Design
+
+## Project Name: Shanaxon — Open-Source Local Context Optimization Layer
+## Version: 6.1.1
+## Transport: MCP stdio JSON-RPC
 
 ---
 
-## 1. Zero-Cost Technology Stack Selection
+## 1. Purpose & Scope
 
-### 1.1 Core Development Environment
-*   **Language Runtime:** Node.js (v20+ LTS) + TypeScript (`tsc` with `strict: true`, zero implicit `any`)
-*   **Cost:** $0.00 (MIT)
+Shanaxon is a local Model Context Protocol (MCP) server and CLI toolkit placed between AI coding agents and a local workspace. It reduces redundant context sent to an agent by combining:
 
-### 1.2 AST Parsing Framework
-*   **Engine:** `web-tree-sitter` v0.20.8 — pure WASM, zero native compilation (bypasses Windows `node-gyp`)
-*   **Grammars:** `tree-sitter-wasms` — 36 pre-built WASM grammars including TypeScript, Python, Go, Rust, Java, C#
-*   **Language Registry:** `src/core/languageRegistry.ts` — extension-to-grammar mapping
-*   **Cost:** $0.00 (MIT)
+- Tree-Sitter WASM AST compression across `normal`, `medium`, and `aggressive` tiers;
+- PageRank/importance-aware file selection and token-budget enforcement;
+- Reversible compress-cache-retrieve (CCR) markers for exact source recovery;
+- Context-intelligence tooling (task classification, model tier caps, critical memory, capability equalization, failure detection);
+- A deterministic quality gate and a preflight/Pareto/economic decision pipeline;
+- Persistent caching, telemetry, and optimization receipts stored locally.
 
-### 1.3 MCP Protocol Layer
-*   **SDK:** `@modelcontextprotocol/sdk` — official Anthropic MCP SDK
-*   **Transport:** stdio JSON-RPC — no TCP sockets, no firewall alerts, native to Claude Desktop, Cursor, Windsurf, VS Code
-*   **Cost:** $0.00 (MIT)
-
-### 1.4 Semantic Embedding Engine (Lazy-Loaded)
-*   **Library:** `@xenova/transformers` — ONNX Runtime in Node.js
-*   **Model:** `all-MiniLM-L6-v2` (22MB, 384-dimensional vectors, Apache 2.0)
-*   **Strategy:** Lazy-loaded only when `semanticQuery` is provided. Not initialized at server startup.
-*   **Cost:** $0.00 (local CPU inference only)
-
-### 1.5 Disk-Persistent Cache
-*   **Strategy:** JSON file stored at `.tokenist/cache.json` (configurable via ENV or config file)
-*   **Format:** `Record<filePath, { mtime: number, normal: string, medium: string, aggressive: string }>`
-*   **Write Policy:** Debounced async flush — max one disk write per 5 seconds
-*   **Eviction:** LRU by last-access time. Configurable max size (default: 10MB)
-*   **Shared Mode:** Supports network path or NFS mount for team-shared caching (Phase 11)
-*   **Cost:** $0.00 (native `fs` module)
-
-### 1.6 Configuration System (Multi-Layer)
-*   **Layer 1 (Lowest Priority):** Built-in defaults in `src/core/configLoader.ts`
-*   **Layer 2:** `.tokenist.json` in workspace root — loaded at server startup
-*   **Layer 3 (Highest Priority):** `TOKENIST_*` environment variables — override any config field
-*   **Validator:** Strict JSON schema validation with typed TypeScript `WorkspaceConfig` interface
-*   **Cost:** $0.00
-
-### 1.7 Telemetry & Analytics
-*   **Active Ledger:** Flat JSON array in `telemetry_ledger.json` (rotation at configurable limit)
-*   **Archives:** Timestamped `telemetry_ledger_archive_<ts>.json` files
-*   **Dollar Pricing Table:** Embedded per-model cost map, updated quarterly
-*   **Web Dashboard:** Zero-dependency SVG chart HTML (Phase 11)
-*   **Webhook Reporter:** Slack/Teams integration with scheduled summaries (Phase 11)
-*   **Cost:** $0.00
-
-### 1.8 Workspace Crawler
-*   **Library:** `ignore` npm package (MIT) for `.gitignore` glob parsing
-*   **Strategy:** Fully concurrent directory walk via `Promise.all`
-*   **Custom Ignore:** `.tokenistignore` file support
-*   **Cost:** $0.00
-
-### 1.9 VS Code Extension (Phase 10)
-*   **Framework:** VS Code Extension API (no Webpack, no external bundler required)
-*   **Distribution:** Published to VS Code Marketplace as `tokenist.tokenist-vscode`
-*   **Features:** Sidebar savings panel, status bar indicator, command palette integration
-*   **Cost:** $0.00
-
-### 1.10 Docker Support (Phase 11)
-*   **Base Image:** `node:20-alpine`
-*   **Configuration:** Fully ENV-variable driven (no `.tokenist.json` required inside container)
-*   **Volume:** Mounts project workspace at `/workspace`
-*   **Cost:** $0.00
+It does **not** call external LLM APIs for compression, quality evaluation, or validation by default. Optional live-provider validation runs only when the user explicitly configures an API key.
 
 ---
 
-## 2. Complete End-to-End Application Flow (v4.0)
+## 2. Technology Stack
 
-```
-[ IDE / AI Agent / VS Code Extension / Docker Container ]
-        │
-        ▼ JSON-RPC over stdio
-┌─────────────────────────────────────────────────────────┐
-│  Tokenist MCP Server (src/server.ts)                    │
-│  Version: 4.0.0 | Tools: 6 | Transport: stdio          │
-└───────────────┬─────────────────────────────────────────┘
-                │
-                ▼ On startup (< 200ms target)
-┌─────────────────────────────────────────────────────────┐
-│  Config Loader (src/core/configLoader.ts)               │
-│  ├── Read .tokenist.json (or use defaults)              │
-│  ├── Apply TOKENIST_* environment variable overrides    │
-│  ├── Validate schema                                     │
-│  └── Export typed WorkspaceConfig singleton             │
-└───────────────┬─────────────────────────────────────────┘
-                │
-                ▼
-┌─────────────────────────────────────────────────────────┐
-│  Project Detector (src/core/projectDetector.ts) [NEW]   │
-│  ├── Detect: Next.js / Go module / Rust / Python ML     │
-│  └── Auto-populate smart exclude patterns               │
-└───────────────┬─────────────────────────────────────────┘
-                │
-                ▼
-┌─────────────────────────────────────────────────────────┐
-│  Disk Cache Loader (src/core/cache.ts)                  │
-│  ├── Read .tokenist/cache.json (or shared network path) │
-│  ├── Validate mtime signatures                           │
-│  └── Warm in-memory cache from disk                     │
-└───────────────┬─────────────────────────────────────────┘
-                │
-                ▼ Per-request
-┌─────────────────────────────────────────────────────────┐
-│  Path Guardrails (src/core/guardrails.ts)               │
-│  ├── Normalize Windows/UNIX slashes                     │
-│  ├── Validate within workspace root(s)                  │
-│  └── Block .env, .git, credentials, parent traversal   │
-└───────────────┬─────────────────────────────────────────┘
-                │
-                ▼
-┌─────────────────────────────────────────────────────────┐
-│  Context Pinning (src/server.ts)                        │
-│  ├── Resolve alwaysInclude glob patterns                │
-│  └── Force normal tier for pinned files regardless      │
-└───────────────┬─────────────────────────────────────────┘
-                │
-                ▼
-┌─────────────────────────────────────────────────────────┐
-│  Cache Lookup (src/core/cache.ts)                       │
-│  ├── Hit: return in <1ms                                │
-│  └── Miss: route to AST parser                          │
-└───────────────┬─────────────────────────────────────────┘
-                │
-                ▼ On cache miss
-┌─────────────────────────────────────────────────────────┐
-│  Multi-Language AST Parser (src/core/parser.ts)         │
-│  ├── Language resolved via languageRegistry             │
-│  ├── Git-Aware Tier Override (if gitAwareTiers: true)   │
-│  ├── Compress: normal / medium / aggressive             │
-│  ├── Smart Comment Intelligence                          │
-│  └── Write result back to disk+memory cache             │
-└───────────────┬─────────────────────────────────────────┘
-                │
-                ▼
-┌─────────────────────────────────────────────────────────┐
-│  Token Budget Manager (src/core/budgetManager.ts)       │
-│  ├── Estimate BPE tokens per file                       │
-│  ├── Escalate tiers to fit maxTokenBudget               │
-│  └── Skip escalation for pinned files                   │
-└───────────────┬─────────────────────────────────────────┘
-                │
-                ▼ If semanticQuery provided
-┌─────────────────────────────────────────────────────────┐
-│  Semantic Ranker (src/core/embeddingRanker.ts)          │
-│  ├── Lazy-init ONNX pipeline (only first semantic call) │
-│  ├── Embed query + cosine similarity rank               │
-│  └── Graceful fallback if model unavailable             │
-└───────────────┬─────────────────────────────────────────┘
-                │
-                ▼
-┌─────────────────────────────────────────────────────────┐
-│  Telemetry + Dollar Cost Reporter                       │
-│  ├── Log record to telemetry_ledger.json                │
-│  ├── Apply rotation if > limit                          │
-│  ├── Calculate dollar cost saved (pricing table)        │
-│  ├── Append inline summary to response (if enabled)     │
-│  └── Push webhook event if configured (Phase 11)       │
-└───────────────┬─────────────────────────────────────────┘
-                │
-                ▼
-[ AI Agent Context Window — 60-95% Tokens Saved ]
-```
+| Area | Implementation |
+|---|---|
+| Runtime | Node.js >= 18, TypeScript 5.x |
+| MCP layer | `@modelcontextprotocol/sdk` over `stdio` transport |
+| AST parsing | `web-tree-sitter` + `tree-sitter-wasms` (WASM grammars, regex fallback) |
+| Ignore matching | `ignore` |
+| Semantic ranking | BM25 by default; optional local ONNX embeddings via lazy-loaded `@xenova/transformers` when installed, otherwise falls back to lexical ranking |
+| Persistence | Local JSON files under `.shanaxon/` plus workspace telemetry/ledger files |
+| Configuration | `.shanaxon.json` plus `SHANAXON_*` environment overrides |
+| CLI wizard | `shanaxon init`, `shanaxon export`, `shanaxon benchmark`, `shanaxon dashboard` |
+
+Installation does not require native C++/Python builds; Tree-Sitter grammars run in WASM.
 
 ---
 
-## 3. Complete File & Directory Architecture (v4.0)
+## 3. High-Level Components
 
 ```
-tokenist/
-├── .tokenist.json                        # User configuration file
-├── .tokenist/
-│   └── cache.json                        # Disk-persisted AST cache
-├── .tokenistignore                        # Custom ignore patterns (optional)
-├── Dockerfile                             # Official container image [Phase 11]
-├── src/
-│   ├── index.ts                           # Bootstrap: stdio transport
-│   ├── server.ts                          # MCP server: all tool handlers
-│   ├── cli/
-│   │   ├── init.ts                        # `npx tokenist init` setup wizard [Phase 10]
-│   │   ├── benchmark.ts                   # `tokenist benchmark ./src` CLI tool
-│   │   └── export.ts                      # `tokenist export --format csv` [Phase 11]
-│   ├── core/
-│   │   ├── parser.ts                      # Multi-language AST compression engine
-│   │   ├── guardrails.ts                  # Cross-platform path safety
-│   │   ├── languageRegistry.ts            # Extension → WASM grammar map
-│   │   ├── configLoader.ts                # .tokenist.json + ENV reader & validator
-│   │   ├── projectDetector.ts             # Auto-detect project type [Phase 10]
-│   │   ├── gitAwareTier.ts                # Git-based dynamic tier assignment [Phase 10]
-│   │   ├── usageTracker.ts                # Usage pattern learning [Phase 12]
-│   │   ├── tierTuner.ts                   # Compression auto-tuning [Phase 12]
-│   │   ├── diffContext.ts                 # Diff-based context mode [Phase 12]
-│   │   ├── budgetManager.ts               # BPE estimation + adaptive escalation
-│   │   ├── importGraph.ts                 # AST-based dependency resolver
-│   │   ├── cache.ts                       # Disk+memory LRU cache
-│   │   ├── embeddingRanker.ts             # Lazy-loaded ONNX semantic ranker
-│   │   ├── workspaceIndexer.ts            # .gitignore-aware parallel crawler
-│   │   ├── workspaceManager.ts            # Multi-workspace support [Phase 12]
-│   │   ├── verify.ts                      # Phase 1 verification
-│   │   ├── verify_parser.ts               # Phase 2 verification
-│   │   ├── verify_server.ts               # Phase 3 verification
-│   │   ├── verify_middleware.ts           # Phase 4 verification
-│   │   ├── verify_multilang.ts            # Phase 6 verification
-│   │   ├── verify_budget.ts               # Phase 7 verification
-│   │   ├── verify_embedding.ts            # Phase 8 verification
-│   │   ├── verify_production.ts           # Phase 9 verification
-│   │   └── verify_phase10.ts              # Phase 10 verification [Phase 10]
-│   ├── middleware/
-│   │   ├── historyPruner.ts               # Sliding window history compression
-│   │   └── promptRouter.ts                # Intent-based + 1-hop dependency routing
-│   ├── telemetry/
-│   │   ├── metricsCollector.ts            # Ledger write + rotation + dollar cost
-│   │   ├── terminalConsole.ts             # ASCII dashboard renderer
-│   │   └── webhookReporter.ts             # Slack/Teams scheduled reports [Phase 11]
-│   ├── dashboard/
-│   │   └── index.html                     # Zero-dep SVG web dashboard [Phase 11]
-│   └── types/
-│       └── index.ts                       # Shared TypeScript type declarations
-├── tokenist-vscode/                       # VS Code Extension package [Phase 10]
-│   ├── package.json
-│   ├── src/
-│   │   ├── extension.ts                   # Extension entry point
-│   │   ├── sidebarProvider.ts             # Savings sidebar panel
-│   │   └── statusBar.ts                   # Live savings status bar
-│   └── README.md
-├── telemetry_ledger.json                  # Active telemetry records
-├── package.json
-├── tsconfig.json                          # Strict TypeScript config
-└── README.md                             # Developer onboarding guide
+┌─────────────────────────────────────────────────────────────┐
+│                     MCP Clients / Agents                    │
+│        (Claude Desktop/Code, Gemini CLI, OpenCode, etc.)    │
+└───────────────────────────┬─────────────────────────────────┘
+                            │ stdio JSON-RPC
+┌───────────────────────────▼─────────────────────────────────┐
+│                 src/server.ts — McpCompressionServer         │
+│         Registers 22 MCP tools and routes tool requests      │
+└──────┬───────────────────┬───────────────────┬──────────────┘
+       │                   │                   │
+┌──────▼──────┐   ┌────────▼────────┐  ┌───────▼─────────────┐
+│ Workspace & │   │ AST Compression │  │ Context Intelligence │
+│ Indexing    │   │ Engine          │  │ & Economics          │
+│             │   │                 │  │                      │
+│ workspace   │   │ parser.ts       │  │ taskUnderstanding    │
+│ indexer     │   │ budgetManager   │  │ modelPolicy          │
+│ importGraph │   │ qualityGate     │  │ qualityGate          │
+│ importance  │   │ retrieveCache   │  │ economicPreflight    │
+│ embedding/  │   │ tokenizer       │  │ paretoSelector       │
+│ hybridRank  │   │ diffContext     │  │ economicGate         │
+│ guardrails  │   │ smartCrusher    │  │ economicsEngine      │
+│ cache/hash  │   │ schemaCompressor│  │ criticalMemory       │
+│             │   │ terseMode       │  │ capabilityEqualizer  │
+│             │   │ historyPruner   │  │ failureDetector      │
+└──────┬──────┘   └────────┬────────┘  └───────┬──────────────┘
+       │                   │                   │
+┌──────▼───────────────────▼───────────────────▼──────────────┐
+│ Local Persistence & Telemetry                               │
+│ .shanaxon/cache.json, .shanaxon/memory.json,                │
+│ .shanaxon/economics_ledger.json,                            │
+│ .shanaxon/retrieve_cache.json, telemetry_ledger.json        │
+└─────────────────────────────────────────────────────────────┘
 ```
+
+### 3.1 Core Modules
+
+- `src/core/parser.ts` — multi-language AST parsing and tiered compression.
+- `src/core/budgetManager.ts` — token-budget enforcement via tier escalation/omission using heuristic token estimates.
+- `src/core/retrieveCache.ts` — hash-based original-source cache and `[shanaxon:retrieve hash=...]` marker formatting/overhead estimation.
+- `src/core/importGraph.ts` — import graph, PageRank centrality, blast-radius analysis.
+- `src/core/guardrails.ts` — workspace containment (lexical + realpath) and secret-file blocking.
+- `src/core/cache.ts`, `src/core/hashCache.ts` — in-memory/disk AST caching with content-hash and mtime invalidation.
+- `src/core/smartCrusher.ts`, `src/core/schemaCompressor.ts`, `src/core/diffContext.ts`, `src/core/terseMode.ts` — output/schema/diff/prompt compression helpers.
+- `src/core/embeddingRanker.ts`, `src/core/hybridRanker.ts` — optional semantic ranking with lexical fallback.
+- `src/core/workspaceIndexer.ts`, `src/core/importanceScorer.ts`, `src/core/contextReceipt.ts` — workspace walking, scoring, and receipts.
+
+### 3.2 Context Intelligence Modules (`src/intelligence/`)
+
+- Task classification/model policy: `taskUnderstanding.ts`, `modelPolicy.ts`.
+- Memory/equalization/failure detection: `criticalMemory.ts`, `capabilityEqualizer.ts`, `failureDetector.ts`, `evidenceLayer.ts`.
+- Economics pipeline: `baselineAnalyzer.ts`, `economicPreflight.ts`, `paretoSelector.ts`, `economicGate.ts`, `economicsEngine.ts`, `economicsAggregator.ts`, `attemptTracker.ts`, `optimizationMetadata.ts`.
+
+### 3.3 Validation & Reporting Modules
+
+- `src/validation/corpusBuilder.ts` — builds a 200-task local corpus from workspace snapshots and self-contained synthetic fixtures; provenance ratios are computed from actual task provenance.
+- `src/validation/economicValidator.ts`, `realWorldBenchmark.ts` — runs the offline three-question validation over the local corpus.
+- `src/validation/qualityEvaluator.ts` — deterministic quality gate plus optional local rule-based heuristic proxy.
+- `src/validation/tokenAccuracyValidator.ts` — compares two local heuristic token estimators; does not use an external tokenizer.
+- `src/validation/optimizerCalibrator.ts` — measures wall-clock/CPU/memory around actual compression calls and estimates overhead cost from a configured rate.
+- `src/validation/realProviderExperiment.ts`, `realLLMClient.ts`, `providerValidationReporter.ts` — provider experiment harness, mock-capable when no API key is present.
+- `src/reporting/validationReporter.ts` — renders markdown validation reports.
+- `src/benchmark/benchmarkRunner.ts` — deterministic component benchmark suite.
 
 ---
 
-## 4. Module Responsibilities (v4.0 — New Modules)
+## 4. MCP Tool Surface (22 Tools)
 
-### 4.1 `src/core/configLoader.ts` [ENHANCED — ENV Overrides]
-*   **Priority Chain:** Built-in defaults → `.tokenist.json` → `TOKENIST_*` ENV variables
-*   **ENV Mapping:**
-    - `TOKENIST_DEFAULT_TIER` → `defaultTier`
-    - `TOKENIST_MAX_BUDGET` → `maxTokenBudget`
-    - `TOKENIST_CACHE_PATH` → `cachePath`
-    - `TOKENIST_SHOW_INLINE_SUMMARY` → `showInlineSummary`
-    - `TOKENIST_PRICING_MODEL` → `pricingModel`
-    - `TOKENIST_SEMANTIC_RANKING` → `enableSemanticRanking`
+1. `fetch_optimized_repository_map`
+2. `read_optimized_file`
+3. `get_file_diff_context`
+4. `reindex_workspace`
+5. `get_token_savings_report`
+6. `prune_chat_history`
+7. `retrieve_original`
+8. `compress_output`
+9. `stabilize_prompt`
+10. `get_terse_system_prompt`
+11. `compress_mcp_schemas`
+12. `get_blast_radius`
+13. `get_context_receipt`
+14. `analyze_task`
+15. `store_critical_memory`
+16. `recall_critical_memory`
+17. `list_critical_memory`
+18. `delete_critical_memory`
+19. `equalize_context`
+20. `detect_agent_failure`
+21. `run_benchmark`
+22. `get_optimization_receipt`
 
-### 4.2 `src/core/projectDetector.ts` [NEW — Phase 10]
-*   **Detects:** Next.js, Vite, Go module, Rust crate, Python (Poetry/pip), Java (Maven/Gradle), .NET
-*   **Output:** Pre-configured `excludePatterns` and `alwaysInclude` recommendations
-*   **Used by:** `npx tokenist init` wizard to generate smart defaults automatically
-
-### 4.3 `src/core/gitAwareTier.ts` [NEW — Phase 10]
-*   **API:** `getGitAwareTier(filePath: string): Promise<'normal' | 'medium' | 'aggressive'>`
-*   **Logic:** Files in `git diff --name-only HEAD~1` → `normal`; files not committed in 30+ days → `aggressive`; all others → config default tier
-*   **Fallback:** If git is unavailable, returns config default tier silently — never crashes
-
-### 4.4 `src/telemetry/metricsCollector.ts` [ENHANCED — Dollar Cost]
-*   **Pricing Table:** Embedded `PRICING_TABLE` map with per-model cost per 1M tokens
-*   **New Methods:**
-    - `getDollarCostSaved(tokensSaved: number, model: string): number`
-    - `getProjectedMonthlySavings(records: TelemetryRecord[], model: string): number`
-*   **Dashboard Integration:** Both the ASCII terminal renderer and the web dashboard consume these estimates
-
-### 4.5 `src/cli/init.ts` [NEW — Phase 10]
-*   **Interactive Wizard:**
-    1. Detect project type via `projectDetector.ts`
-    2. Ask IDE preference → generate IDE-specific MCP config block
-    3. Ask primary language → filter language registry
-    4. Ask context budget → set `maxTokenBudget`
-    5. Write `.tokenist.json` with all settings
-    6. Run self-test to confirm server responds correctly
-    7. Print success message with copy-paste MCP config
-
-### 4.6 `tokenist-vscode/` [NEW — Phase 10]
-*   **Sidebar Panel:** Reads `telemetry_ledger.json` on a 5-second poll interval
-*   **Status Bar:** Shows session savings percentage and estimated dollar savings
-*   **Commands:** `Tokenist: Reindex Workspace`, `Tokenist: Open Dashboard`, `Tokenist: Show Savings Report`
-*   **Zero MCP dependency:** Reads telemetry data directly from disk, no MCP call needed for display
-
-### 4.7 `src/dashboard/index.html` [NEW — Phase 11]
-*   **Self-contained:** Single HTML file with embedded vanilla JS and SVG charts
-*   **Data Source:** Reads `telemetry_ledger.json` via a local Express endpoint served by `npx tokenist dashboard`
-*   **Charts:** Line chart (daily savings), bar chart (per-file), table (top 10 files by savings)
-*   **Responsive:** Works on any screen size, no external CSS framework
-
-### 4.8 `src/telemetry/webhookReporter.ts` [NEW — Phase 11]
-*   **Trigger:** Cron-based scheduler running inside the MCP server process
-*   **Supported Platforms:** Slack (Incoming Webhooks), Microsoft Teams (Adaptive Cards)
-*   **Message Template:** Rich message with weekly savings summary, top files, dollar estimate
-*   **Retry Logic:** 3 retries with exponential backoff on webhook delivery failure
+`read_optimized_file` and `fetch_optimized_repository_map` enforce hard `maxTokenBudget` limits against the complete emitted response (using the local heuristic estimator): headers, framing, retrieve markers, omitted placeholders, and receipt footer. Retrieve markers are injected only after final tier/budget selection. When a tight budget cannot fit everything, the receipt footer is dropped before files are omitted; a last-resort `[omitted]` placeholder (or empty string below that) guarantees the cap. `resolveMaxTokenBudget` rejects explicit non-positive or sub-minimum (`< 4` tokens) budgets with an MCP error. The final response sample shows the cap including the receipt footer when present.
 
 ---
 
-## 5. API Reference: MCP Tools (v4.0)
+## 5. Compression & Reversibility Flow
 
-### Tool 1: `fetch_optimized_repository_map`
-```typescript
-{
-  directoryPath: string;        // Target directory (relative or absolute)
-  level?: 'normal'|'medium'|'aggressive'; // Default from config
-  maxTokenBudget?: number;      // Hard token ceiling
-  semanticQuery?: string;       // Optional: enables semantic file ranking
-}
+```
+Input source
+   │
+   ├─ parse with Tree-Sitter (or regex fallback)
+   ├─ select tier (normal / medium / aggressive)
+   ├─ apply compression transformations
+   ├─ run deterministic quality gate
+   ├─ evaluate preflight / Pareto / economic gate
+   ├─ enforce token budget including marker overhead
+   ├─ persist original text in retrieve cache
+   ├─ append [shanaxon:retrieve hash=<sha256-prefix>] marker
+   └─ fit complete response within maxTokenBudget (drop footer, then omit lowest-importance files)
 ```
 
-### Tool 2: `read_optimized_file`
-```typescript
-{
-  filePath: string;             // Target file path
-  compressionTier?: 'normal'|'medium'|'aggressive'; // Default from config
-  maxTokenBudget?: number;      // Hard token ceiling for this file
-}
-```
-
-### Tool 3: `reindex_workspace`
-```typescript
-{}  // No parameters — uses workspace root and config
-// Returns: { filesIndexed, dependenciesMapped, cacheWarmed, durationMs }
-```
-
-### Tool 4: `get_token_savings_report`
-```typescript
-{}  // No parameters
-// Returns: Formatted ASCII dashboard with dollar cost savings
-```
-
-### Tool 5: `get_file_diff_context` [Phase 12]
-```typescript
-{
-  filePath: string;             // Target file path
-  contextLines?: number;        // Lines of context around each change (default: 10)
-}
-// Returns: Changed sections + context, ~90-95% token reduction vs full file
-```
-
-### Tool 6: `get_workspace_stats` [Phase 11]
-```typescript
-{}  // No parameters
-// Returns: { totalFiles, indexedFiles, cacheHitRate, avgCompressionRatio, topFiles }
-```
+`retrieve_original` looks up a marker hash and returns the exact original text, including after a server restart because the cache is flushed to `.shanaxon/retrieve_cache.json`.
 
 ---
 
-## 6. Security Architecture
+## 6. Configuration & Environment
 
-| Threat | Mitigation |
-|--------|-----------|
-| Path traversal attack | All paths validated against workspace root(s) before any read |
-| Secret file exposure | `.env`, `.pem`, `.key`, `.p12`, `.pfx`, `.crt` permanently blocked |
-| `.git/` directory read | Hardcoded exclusion regardless of user config |
-| Arbitrary code execution | AST parsing is read-only; no `eval`, no `exec` |
-| Network data exfiltration | Zero external network calls during normal operation |
-| Config injection | `.tokenist.json` is strictly validated against typed schema |
-| Container escape | Docker image runs as non-root user; workspace mounted read-only by default |
-| Webhook credential exposure | Webhook URL stored in ENV variable, never written to disk or telemetry |
+Priority: environment variables > `.shanaxon.json` > built-in defaults.
 
----
-
-## 7. Configuration Reference (v4.0 Full Schema)
+Example `.shanaxon.json`:
 
 ```json
 {
   "defaultTier": "aggressive",
-  "maxTokenBudget": 12000,
   "showInlineSummary": true,
   "enableSemanticRanking": false,
-  "gitAwareTiers": false,
+  "activeModel": "claude-3-7-sonnet",
   "pricingModel": "claude-sonnet-4",
+  "enableIntelligencePipeline": true,
+  "enableCapabilityEqualization": true,
+  "enableCriticalMemory": true,
+  "enableQualityGate": true,
+  "qualityGateMinRetention": 0.80,
+  "economics": {
+    "enabled": true,
+    "optimizerCostMode": "estimated",
+    "optimizerCostPerSecond": 0.001,
+    "minimumSavingsUsd": 0.00001,
+    "minimumSavingsPercent": 1.0,
+    "qualityFloor": 0.80,
+    "trackRetries": true,
+    "enablePreflight": true
+  },
+  "alwaysInclude": ["src/types/**/*.ts"],
   "preserveCommentPatterns": ["TODO", "FIXME", "@api", "@public"],
-  "alwaysInclude": ["src/types/**", "src/api/contracts.ts"],
-  "excludePatterns": ["**/*.test.ts", "**/*.spec.ts", "**/*.stories.tsx"],
-  "languages": ["typescript", "javascript", "python", "go", "rust", "java", "c_sharp"],
   "cacheStrategy": "disk",
-  "cachePath": ".tokenist/cache.json",
-  "maxCacheSizeMb": 10,
-  "telemetryRotationLimit": 500,
-  "enableUsageLearning": false,
-  "webhook": {
-    "url": "",
-    "platform": "slack",
-    "schedule": "weekly"
-  }
+  "cachePath": ".shanaxon/cache.json",
+  "telemetryRotationLimit": 500
 }
 ```
 
-### Environment Variable Override Reference
+Common overrides:
 
-| ENV Variable | Config Field | Example |
-|---|---|---|
-| `TOKENIST_DEFAULT_TIER` | `defaultTier` | `aggressive` |
-| `TOKENIST_MAX_BUDGET` | `maxTokenBudget` | `8000` |
-| `TOKENIST_CACHE_PATH` | `cachePath` | `/mnt/shared/cache.json` |
-| `TOKENIST_SHOW_INLINE_SUMMARY` | `showInlineSummary` | `true` |
-| `TOKENIST_PRICING_MODEL` | `pricingModel` | `gpt-4o` |
-| `TOKENIST_SEMANTIC_RANKING` | `enableSemanticRanking` | `false` |
-| `TOKENIST_GIT_AWARE_TIERS` | `gitAwareTiers` | `true` |
-| `TOKENIST_WEBHOOK_URL` | `webhook.url` | `https://hooks.slack.com/...` |
+- Compression/cache: `SHANAXON_DEFAULT_TIER`, `SHANAXON_MAX_BUDGET`, `SHANAXON_CACHE_PATH`, `SHANAXON_CACHE_STRATEGY`, `SHANAXON_SHOW_INLINE_SUMMARY`, `SHANAXON_SEMANTIC_RANKING`, `SHANAXON_GIT_AWARE_TIERS`.
+- Intelligence: `SHANAXON_ACTIVE_MODEL`, `SHANAXON_PRICING_MODEL`, `SHANAXON_QUALITY_GATE`, `SHANAXON_CRITICAL_MEMORY`, `SHANAXON_MEMORY_PATH`.
+- Economics: `SHANAXON_ECONOMICS_ENABLED`, `SHANAXON_MIN_SAVINGS_USD`, `SHANAXON_MIN_SAVINGS_PCT`, `SHANAXON_QUALITY_FLOOR`, `SHANAXON_OPTIMIZER_COST_PER_SECOND`.
+- Validation/dev-only: `SHANAXON_ENABLE_HEURISTIC_PROXY`.
+
+Ignore files use `.shanaxonignore`; cache/config files live under `.shanaxon/`.
+
+---
+
+## 7. Validation Architecture & Honest Limits
+
+- **Token counting**: `Tokenizer.countTokens()` is a local char-ratio heuristic that varies by file extension and code/comment/whitespace mix. It is **not** a BPE tokenizer and is not calibrated to provider usage headers.
+- **Corpus**: the offline corpus (`validation/corpus/corpus_v1.json`, v1.1.0) is local/generated: local workspace snapshots plus self-contained synthetic fixtures. No upstream repositories or commit SHAs are pinned.
+- **Quality evaluation**: deterministic AST/signature/comment/overlap checks are mandatory. The optional "heuristic proxy" is local rule-based and calls no external API; evaluation cost is always $0.
+- **Overhead calibration**: wall-clock/CPU time wrap the actual `engine.compress` call; cost is estimated using a configured rate (default `$0.001/sec`), not measured provider spend.
+- **Real-provider experiment**: runs in mock mode without an API key; mock results are simulated and clearly labeled.
+- **E2E verification**: `npm run verify:e2e` spawns the compiled stdio MCP server and checks tool responses, hard budgets, markers, exact round-trip retrieval, receipts, benchmark execution, and cross-session retrieval.
+- **Deterministic benchmark**: `npm run verify:benchmark` (and the `run_benchmark` MCP tool) exercises 50 component-level scenarios.
+
+These checks verify local behavior and invariants; they do not constitute a live-LLM answer-quality study or provider invoice audit.

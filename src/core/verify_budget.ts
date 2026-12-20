@@ -34,14 +34,14 @@ async function runTests() {
   await engine.init();
 
   try {
-    // 1. Verify BPE Token Estimation
-    console.log("\n1. Testing BPE Token Estimation...");
+    // 1. Verify Heuristic Token Estimation
+    console.log("\n1. Testing Heuristic Token Estimation...");
     const tokensA = estimateTokens(SAMPLE_A);
     console.log(`SAMPLE_A estimated tokens: ${tokensA} (chars: ${SAMPLE_A.length})`);
     if (tokensA <= 0 || tokensA > SAMPLE_A.length) {
       throw new Error("Token estimation returned invalid value!");
     }
-    console.log("✓ BPE token estimation bounds check passed.");
+    console.log("✓ Heuristic token estimation bounds check passed.");
 
     // 2. Verify Adaptive Budget Escalation
     console.log("\n2. Testing Adaptive Budget Escalation...");

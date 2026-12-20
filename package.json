@@ -26,6 +26,8 @@
     "export": "ts-node src/cli/export.ts",
     "validate": "ts-node src/validation/realWorldBenchmark.ts",
     "validate:real": "ts-node src/validation/realProviderExperiment.ts",
+    "verify:e2e": "ts-node src/core/verify_mcp_e2e.ts",
+    "verify:benchmark": "ts-node src/core/benchmarkReal.ts",
     "prepublishOnly": "npm run build"
   },
   "keywords": [
@@ -60,7 +62,6 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
-    "@xenova/transformers": "^1.4.2",
     "ignore": "^7.0.6",
     "tree-sitter-wasms": "^0.1.13",
     "web-tree-sitter": "^0.20.8"

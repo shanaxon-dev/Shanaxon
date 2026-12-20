@@ -17,22 +17,22 @@ export interface SingleTaskValidationResult {
   title: string;
   provenance: CorpusTask['provenance'];
 
-  // Core Question 1: Did Tokenist reduce tokens?
+  // Core Question 1: Did Shanaxon reduce tokens (heuristic estimate)?
   question1_tokensReduced: boolean;
   baselineInputTokens: number;
   optimizedInputTokens: number;
   tokenReductionPct: number;
 
-  // Core Question 2: Did Tokenist maintain/improve quality?
+  // Core Question 2: Did Shanaxon maintain/improve structural quality?
   question2_qualityMaintained: boolean;
   qualityEvaluation: HybridQualityEvaluation;
 
-  // Core Question 3: Did Tokenist actually reduce total cost?
+  // Core Question 3: Did Shanaxon actually reduce estimated total cost?
   question3_totalCostReduced: boolean;
   baselineTotalCostUsd: number;
   optimizedModelCostUsd: number;
   optimizerOverheadCostUsd: number;
-  tokenistTotalCostUsd: number;
+  optimizedTotalCostUsd: number;
   netSavingsUsd: number;
   netSavingsPct: number;
 
@@ -100,7 +100,7 @@ export class EconomicValidator {
         baselineTotalCostUsd: baseline.breakdown.totalCost,
         optimizedModelCostUsd: baseline.breakdown.totalCost,
         optimizerOverheadCostUsd: 0,
-        tokenistTotalCostUsd: baseline.breakdown.totalCost,
+        optimizedTotalCostUsd: baseline.breakdown.totalCost,
         netSavingsUsd: 0,
         netSavingsPct: 0,
         decision: 'SKIP_TOO_SMALL',
@@ -122,15 +122,6 @@ export class EconomicValidator {
     const qualityMap = new Map<CompressionTier, HybridQualityEvaluation>();
 
     for (const tier of tiers) {
-      const compressMeasure = this.calibrator.measureExecution(
-        task.id,
-        tier,
-        baseline.inputTokens,
-        () => {
-          return rawContent;
-        }
-      );
-
       const extMap: Record<string, string> = {
         typescript: 'file.ts',
         javascript: 'file.js',
@@ -141,15 +132,24 @@ export class EconomicValidator {
       };
       const fileName = extMap[task.provenance.language] || 'file.ts';
 
-      const startMs = Date.now();
-      const compressedText = await this.engine.compress(rawContent, fileName, tier);
-      const latencyMs = Math.max(1, Date.now() - startMs);
+      // Measure the actual engine.compress call so optimizer overhead reflects
+      // real wall-clock/CPU work rather than a synthetic no-op.
+      const compressMeasure = await this.calibrator.measureExecutionAsync(
+        task.id,
+        tier,
+        baseline.inputTokens,
+        () => this.engine.compress(rawContent, fileName, tier)
+      );
+      const compressedText = compressMeasure.result;
+      const latencyMs = compressMeasure.measurement.wallClockMs;
 
       totalWallMs += latencyMs;
       totalCpuMs += compressMeasure.measurement.cpuTimeMs;
 
       const optTokens = Tokenizer.countTokens(compressedText, fileName);
-      const estOutputTokens = Math.max(100, Math.ceil(optTokens * 0.05));
+      // Hold output tokens constant at the baseline estimate so cost comparison
+      // isolates input-context compression instead of shrinking the output side.
+      const estOutputTokens = baseline.outputTokens;
 
       const optModelCostObj = calculateModelCost({
         model: this.model,
@@ -220,7 +220,7 @@ export class EconomicValidator {
     const finalOptimizedInputTokens = isOptimized && selectedCandidate ? selectedCandidate.inputTokens : baseline.inputTokens;
     const finalOptimizedModelCostUsd = isOptimized && selectedCandidate ? selectedCandidate.estimatedModelCost : baseline.breakdown.totalCost;
     const finalOptimizerOverheadUsd = isOptimized ? (selectedCandidate?.optimizerCost || 0) : 0;
-    const finalTokenistTotalCostUsd = isOptimized ? economicGate.tokenistTotalCost : baseline.breakdown.totalCost;
+    const finalOptimizedTotalCostUsd = isOptimized ? economicGate.tokenistTotalCost : baseline.breakdown.totalCost;
     const netSavingsUsd = isOptimized ? economicGate.absoluteSavings : 0;
     const netSavingsPct = isOptimized ? economicGate.savingsPercent : 0;
 
@@ -236,7 +236,7 @@ export class EconomicValidator {
       originalTokenEstimate: baseline.inputTokens,
       finalTokenEstimate: finalOptimizedInputTokens,
       baselineTotalCost: baseline.breakdown.totalCost,
-      tokenistTotalCost: finalTokenistTotalCostUsd,
+      tokenistTotalCost: finalOptimizedTotalCostUsd,
       absoluteSavings: netSavingsUsd,
       isEconomicallyEffective: isOptimized,
       economics: {
@@ -267,7 +267,7 @@ export class EconomicValidator {
       baselineTotalCostUsd: baseline.breakdown.totalCost,
       optimizedModelCostUsd: finalOptimizedModelCostUsd,
       optimizerOverheadCostUsd: finalOptimizerOverheadUsd,
-      tokenistTotalCostUsd: finalTokenistTotalCostUsd,
+      optimizedTotalCostUsd: finalOptimizedTotalCostUsd,
       netSavingsUsd,
       netSavingsPct,
       decision: isOptimized ? 'OPTIMIZE' : 'FALLBACK_BASELINE',

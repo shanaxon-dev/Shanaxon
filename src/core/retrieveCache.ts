@@ -1,6 +1,15 @@
 import * as crypto from 'crypto';
 import { promises as fs } from 'fs';
 import * as path from 'path';
+import { Tokenizer } from './tokenizer';
+
+/**
+ * Formats the retrieve footer marker. The marker is intentionally compact so
+ * that reserving its token overhead inside hard budgets stays cheap.
+ */
+export function formatRetrieveMarker(hash: string): string {
+  return `\n\n/* [shanaxon:retrieve hash=${hash}] — Use retrieve_original tool with this hash if full uncompressed source is required */`;
+}
 
 export interface RetrieveCacheEntry {
   original: string;
@@ -133,8 +142,15 @@ export class RetrieveCache {
     }
 
     const hash = this.store(original, filePath, tier);
-    const marker = `\n\n/* [shanaxon:retrieve hash=${hash}] — Use retrieve_original tool with this hash if full uncompressed source is required */`;
-    return `${compressed}${marker}`;
+    return `${compressed}${formatRetrieveMarker(hash)}`;
+  }
+
+  /**
+   * Estimates the token overhead a retrieve marker adds for the given file.
+   * Used by callers to reserve marker overhead inside hard maxTokenBudget limits.
+   */
+  markerOverheadTokens(filePath?: string): number {
+    return Tokenizer.countTokens(formatRetrieveMarker('00000000'), filePath);
   }
 
   /**

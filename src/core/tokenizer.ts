@@ -2,11 +2,14 @@ import * as path from 'path';
 
 /**
  * Language-Aware Code Token Estimator.
- * Computes structure-aware BPE token estimates matching Anthropic / OpenAI BPE tokenizers (cl100k_base / o200k_base).
+ * A lightweight local heuristic that estimates token counts from characters using
+ * extension-specific and code/comment/whitespace ratios. It is not a real BPE
+ * tokenizer (cl100k/o200k, etc.) and is not calibrated against provider usage.
  */
 export class Tokenizer {
   /**
-   * Estimates exact BPE tokens for code text taking language extension and AST syntax density into account.
+   * Estimates tokens for code text using character-ratio heuristics that account
+   * for file extension and code/comment/whitespace mix. Approximate, not exact.
    */
   public static countTokens(text: string, filePath?: string): number {
     if (!text || text.trim().length === 0) {
@@ -44,7 +47,7 @@ export class Tokenizer {
     }
 
     const commentRatio = 4.0; // Natural language comments have lower token density
-    const whitespaceRatio = 5.0; // Indentation whitespace collapses in BPE
+    const whitespaceRatio = 5.0; // Approximate character ratio for indentation/whitespace
 
     const estimatedCodeTokens = codeChars / codeRatio;
     const estimatedCommentTokens = commentChars / commentRatio;

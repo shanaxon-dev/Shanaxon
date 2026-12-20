@@ -8,9 +8,9 @@ function readPackageVersion(): string {
   try {
     const pkgPath = path.resolve(__dirname, '../package.json');
     const parsed = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
-    return typeof parsed.version === 'string' ? parsed.version : '6.1.0';
+    return typeof parsed.version === 'string' ? parsed.version : '6.1.1';
   } catch {
-    return '6.1.0';
+    return '6.1.1';
   }
 }
 

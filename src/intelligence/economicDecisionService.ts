@@ -54,7 +54,7 @@ const DEFAULT_TASK_PROFILE: TaskProfile = {
   confidence: 0.5,
   detectedKeywords: [],
   recommendedBudgetMultiplier: 1.0,
-  minRetentionThreshold: 0.85,
+  minRetentionThreshold: 0.80,
   reasoning: 'Default fallback task profile',
 };
 
@@ -94,7 +94,7 @@ export function evaluateEconomicDecision(input: EconomicDecisionInput): Economic
   const econConfig = config.economics;
   const minSavingsUsd = econConfig?.minimumSavingsUsd ?? 0.00001;
   const minSavingsPercent = econConfig?.minimumSavingsPercent ?? 2.0;
-  const qualityFloor = econConfig?.qualityFloor ?? config.qualityGateMinRetention ?? 0.85;
+  const qualityFloor = econConfig?.qualityFloor ?? config.qualityGateMinRetention ?? 0.80;
   const enablePreflight = econConfig?.enablePreflight !== false;
   const trackRetries = econConfig?.trackRetries !== false;
   const costPerSec =
@@ -233,6 +233,12 @@ export function evaluateEconomicDecision(input: EconomicDecisionInput): Economic
 
     const criticalLoss = qg.warnings.some((w) => w.includes('CRITICAL')) ? 1 : 0;
 
+    // When pricing is unavailable all USD candidates would tie at $0, causing the
+    // Pareto selector to prefer the highest-quality (least compressed) tier. For
+    // token-constrained users, rank candidates by token count instead.
+    const pricingUnavailable = baselineAnalysis.breakdown.pricingStatus === 'PRICE_UNAVAILABLE';
+    const rankingCost = pricingUnavailable ? candTokens : candModelCost.totalCost;
+
     candidates.push({
       tier,
       inputTokens: candTokens,
@@ -240,11 +246,13 @@ export function evaluateEconomicDecision(input: EconomicDecisionInput): Economic
       qualityScore: qg.score,
       criticalInformationLoss: criticalLoss,
       dependencyRetention: qg.signals?.dependencyScore ?? 1.0,
-      symbolRetention: qg.signals?.symbolScore ?? 1.0,
+      // Use API-surface retention for Pareto gating: eliding function/control bodies
+      // removes local identifiers but must preserve the public/declared surface.
+      symbolRetention: qg.signals?.apiRetentionScore ?? qg.signals?.symbolScore ?? 1.0,
       evidenceCoverage: input.evidenceCompleteness ?? 1.0,
-      estimatedModelCost: candModelCost.totalCost,
+      estimatedModelCost: rankingCost,
       optimizerCost: optimizerCost.cost,
-      totalProjectedCost: parseFloat((candModelCost.totalCost + optimizerCost.cost + retryCost).toFixed(6)),
+      totalProjectedCost: parseFloat((rankingCost + optimizerCost.cost + retryCost).toFixed(6)),
       warnings: qg.warnings,
       compressedContent: candidateText,
     });

@@ -33,7 +33,7 @@ export interface RealProviderTaskResult {
     isMockMode: boolean;
   };
 
-  // Tokenist Optimizer Step
+  // Shanaxon Optimizer Step
   optimizer: {
     decision: 'OPTIMIZE' | 'FALLBACK_BASELINE' | 'SKIP_TOO_SMALL';
     decisionReason: string;
@@ -45,8 +45,8 @@ export interface RealProviderTaskResult {
     optimizerOverheadUsd: number;
   };
 
-  // Tokenist Call (Actual LLM Call with compressed or baseline context)
-  tokenist: {
+  // Optimized Call (LLM call with compressed or baseline context)
+  optimized: {
     inputTokens: number;
     outputTokens: number;
     costUsd: number;
@@ -72,16 +72,16 @@ export interface RealExperimentAggregateSummary {
   model: string;
   isMockMode: boolean;
 
-  // Actual LLM Billing Totals
+  // LLM Billing Totals (mock-mode values are simulated)
   totalBaselineInputTokens: number;
-  totalTokenistInputTokens: number;
+  totalOptimizedInputTokens: number;
   totalInputTokensReduced: number;
   avgInputTokenReductionPct: number;
 
   totalBaselineCostUsd: number;
-  totalTokenistModelCostUsd: number;
+  totalOptimizedModelCostUsd: number;
   totalOptimizerOverheadUsd: number;
-  totalTokenistTotalSpendUsd: number;
+  totalOptimizedTotalSpendUsd: number;
   netFinancialSavingsUsd: number;
   netFinancialSavingsPct: number;
 
@@ -116,7 +116,7 @@ export class RealProviderExperiment {
 
   public async runExperiment(taskCount: number = 50): Promise<RealExperimentAggregateSummary> {
     console.log('===========================================================');
-    console.log('SHANAXON v6.1.0 — REAL PROVIDER EXPERIMENT RUNNER');
+    console.log('SHANAXON v6.1.1 — PROVIDER EXPERIMENT RUNNER');
     console.log(`Provider Mode: ${this.llmClient.isMockMode() ? 'MOCK MODE (No API key set)' : 'REAL LLM API MODE'}`);
     console.log('===========================================================');
 
@@ -141,7 +141,7 @@ export class RealProviderExperiment {
 
       const baselineCorrectness = this.checkKeywordMatch(baselineLLMRes.content, task.groundTruthKeywords);
 
-      // STEP B: Tokenist Optimizer Pipeline
+      // STEP B: Shanaxon Optimizer Pipeline
       const baselineAnalysis = analyzeBaseline({
         model: baselineLLMRes.model,
         provider: baselineLLMRes.provider,
@@ -172,17 +172,15 @@ export class RealProviderExperiment {
         const candidates: OptimizationCandidate[] = [];
 
         for (const tier of tiers) {
-          const startMs = Date.now();
-          const compResult = await this.engine.compress(task.context, task.filePaths[0] || 'file.ts', tier);
-          const elapsedMs = Math.max(1, Date.now() - startMs);
-
-          optOverheadMs += elapsedMs;
-          const measurement = this.calibrator.measureExecution(
+          // Measure the actual engine.compress call so overhead reflects real work.
+          const measurement = await this.calibrator.measureExecutionAsync(
             task.id,
             tier,
             baselineAnalysis.inputTokens,
-            () => compResult
+            () => this.engine.compress(task.context, task.filePaths[0] || 'file.ts', tier)
           );
+          const compResult = measurement.result;
+          optOverheadMs += measurement.measurement.wallClockMs;
           optOverheadUsd += measurement.measurement.estimatedCostUsd;
 
           const tokens = Tokenizer.countTokens(compResult, task.filePaths[0] || 'file.ts');
@@ -258,23 +256,23 @@ export class RealProviderExperiment {
           ? parseFloat((((baselineAnalysis.inputTokens - compressedTokens) / baselineAnalysis.inputTokens) * 100).toFixed(2))
           : 0;
 
-      // STEP C: Tokenist LLM Call
-      let tokenistLLMRes: RealLLMResponse;
+      // STEP C: Optimized LLM Call
+      let optimizedLLMRes: RealLLMResponse;
       if (optimizerDecision === 'OPTIMIZE') {
-        tokenistLLMRes = await this.llmClient.call({
+        optimizedLLMRes = await this.llmClient.call({
           prompt: task.prompt,
           context: compressedText,
           filePath: task.filePaths[0],
         });
       } else {
         // Fallback baseline call (re-uses baseline or makes parity call)
-        tokenistLLMRes = {
+        optimizedLLMRes = {
           ...baselineLLMRes,
           requestId: `req_fallback_${Date.now()}`,
         };
       }
 
-      const tokenistCorrectness = this.checkKeywordMatch(tokenistLLMRes.content, task.groundTruthKeywords);
+      const optimizedCorrectness = this.checkKeywordMatch(optimizedLLMRes.content, task.groundTruthKeywords);
 
       // Record in ProviderUsageCapturer telemetry
       providerCapturer.recordActualUsage(
@@ -287,10 +285,10 @@ export class RealProviderExperiment {
       );
 
       // STEP D: Economics Calculation
-      const tokenistTotalSpendUsd = parseFloat((tokenistLLMRes.costUsd + (optimizerDecision === 'OPTIMIZE' ? optOverheadUsd : 0)).toFixed(6));
-      const netSavingsUsd = parseFloat((baselineLLMRes.costUsd - tokenistTotalSpendUsd).toFixed(6));
+      const optimizedTotalSpendUsd = parseFloat((optimizedLLMRes.costUsd + (optimizerDecision === 'OPTIMIZE' ? optOverheadUsd : 0)).toFixed(6));
+      const netSavingsUsd = parseFloat((baselineLLMRes.costUsd - optimizedTotalSpendUsd).toFixed(6));
       const netSavingsPct = baselineLLMRes.costUsd > 0 ? parseFloat(((netSavingsUsd / baselineLLMRes.costUsd) * 100).toFixed(2)) : 0;
-      const qualityMaintained = tokenistCorrectness >= baselineCorrectness * 0.8;
+      const qualityMaintained = optimizedCorrectness >= baselineCorrectness * 0.8;
       const isOverallSuccess = optimizerDecision === 'OPTIMIZE' && netSavingsUsd > 0 && qualityMaintained;
 
       taskResults.push({
@@ -317,14 +315,14 @@ export class RealProviderExperiment {
           optimizerOverheadMs: optOverheadMs,
           optimizerOverheadUsd: optOverheadUsd,
         },
-        tokenist: {
-          inputTokens: tokenistLLMRes.inputTokens,
-          outputTokens: tokenistLLMRes.outputTokens,
-          costUsd: tokenistLLMRes.costUsd,
-          latencyMs: tokenistLLMRes.latencyMs,
-          response: tokenistLLMRes.content,
-          correctnessScore: tokenistCorrectness,
-          isMockMode: tokenistLLMRes.isMockMode,
+        optimized: {
+          inputTokens: optimizedLLMRes.inputTokens,
+          outputTokens: optimizedLLMRes.outputTokens,
+          costUsd: optimizedLLMRes.costUsd,
+          latencyMs: optimizedLLMRes.latencyMs,
+          response: optimizedLLMRes.content,
+          correctnessScore: optimizedCorrectness,
+          isMockMode: optimizedLLMRes.isMockMode,
         },
         economics: {
           netSavingsUsd,
@@ -340,18 +338,18 @@ export class RealProviderExperiment {
     const diagnostic = diagnosticEngine.analyze(taskResults);
 
     let totalBaselineInputTokens = 0;
-    let totalTokenistInputTokens = 0;
+    let totalOptimizedInputTokens = 0;
     let totalBaselineCostUsd = 0;
-    let totalTokenistModelCostUsd = 0;
+    let totalOptimizedModelCostUsd = 0;
     let totalOptimizerOverheadUsd = 0;
     let qualityMaintainedCount = 0;
     let overallSuccessCount = 0;
 
     for (const r of taskResults) {
       totalBaselineInputTokens += r.baseline.inputTokens;
-      totalTokenistInputTokens += r.tokenist.inputTokens;
+      totalOptimizedInputTokens += r.optimized.inputTokens;
       totalBaselineCostUsd += r.baseline.costUsd;
-      totalTokenistModelCostUsd += r.tokenist.costUsd;
+      totalOptimizedModelCostUsd += r.optimized.costUsd;
 
       if (r.optimizer.decision === 'OPTIMIZE') {
         totalOptimizerOverheadUsd += r.optimizer.optimizerOverheadUsd;
@@ -361,14 +359,14 @@ export class RealProviderExperiment {
       if (r.economics.isOverallSuccess) overallSuccessCount++;
     }
 
-    const totalInputTokensReduced = totalBaselineInputTokens - totalTokenistInputTokens;
+    const totalInputTokensReduced = totalBaselineInputTokens - totalOptimizedInputTokens;
     const avgInputTokenReductionPct =
       totalBaselineInputTokens > 0
         ? parseFloat(((totalInputTokensReduced / totalBaselineInputTokens) * 100).toFixed(2))
         : 0;
 
-    const totalTokenistTotalSpendUsd = parseFloat((totalTokenistModelCostUsd + totalOptimizerOverheadUsd).toFixed(6));
-    const netFinancialSavingsUsd = parseFloat((totalBaselineCostUsd - totalTokenistTotalSpendUsd).toFixed(6));
+    const totalOptimizedTotalSpendUsd = parseFloat((totalOptimizedModelCostUsd + totalOptimizerOverheadUsd).toFixed(6));
+    const netFinancialSavingsUsd = parseFloat((totalBaselineCostUsd - totalOptimizedTotalSpendUsd).toFixed(6));
     const netFinancialSavingsPct =
       totalBaselineCostUsd > 0 ? parseFloat(((netFinancialSavingsUsd / totalBaselineCostUsd) * 100).toFixed(2)) : 0;
 
@@ -379,13 +377,13 @@ export class RealProviderExperiment {
       model: process.env.SHANAXON_MODEL || 'gpt-4o-mini',
       isMockMode: taskResults[0]?.baseline.isMockMode ?? true,
       totalBaselineInputTokens,
-      totalTokenistInputTokens,
+      totalOptimizedInputTokens,
       totalInputTokensReduced,
       avgInputTokenReductionPct,
       totalBaselineCostUsd: parseFloat(totalBaselineCostUsd.toFixed(6)),
-      totalTokenistModelCostUsd: parseFloat(totalTokenistModelCostUsd.toFixed(6)),
+      totalOptimizedModelCostUsd: parseFloat(totalOptimizedModelCostUsd.toFixed(6)),
       totalOptimizerOverheadUsd: parseFloat(totalOptimizerOverheadUsd.toFixed(6)),
-      totalTokenistTotalSpendUsd,
+      totalOptimizedTotalSpendUsd,
       netFinancialSavingsUsd,
       netFinancialSavingsPct,
       optimizedCount: diagnostic.optimizedCount,

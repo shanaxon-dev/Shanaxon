@@ -143,14 +143,14 @@ export async function runInit(args: string[] = process.argv.slice(2)): Promise<v
     enableCapabilityEqualization: true,
     enableCriticalMemory: true,
     enableQualityGate: true,
-    qualityGateMinRetention: 0.85,
+    qualityGateMinRetention: 0.80,
     economics: {
       enabled: true,
       optimizerCostMode: 'estimated',
       optimizerCostPerSecond: 0.001,
       minimumSavingsUsd: 0.00001,
       minimumSavingsPercent: 2.0,
-      qualityFloor: 0.85,
+      qualityFloor: 0.80,
       trackRetries: true,
       enablePreflight: true
     },

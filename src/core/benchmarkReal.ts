@@ -85,15 +85,15 @@ export async function runBenchmarkCli(workspaceRoot = process.cwd()): Promise<vo
   for (const res of results) {
     console.log(`\nTier: ${res.tier.toUpperCase()}`);
     console.log(` - Total Files Processed: ${res.totalFiles}`);
-    console.log(` - Raw Code Volume     : ${res.rawChars.toLocaleString()} chars (~${res.rawTokens.toLocaleString()} BPE tokens)`);
-    console.log(` - Compressed Volume   : ${res.compressedChars.toLocaleString()} chars (~${res.compressedTokens.toLocaleString()} BPE tokens)`);
-    console.log(` - Token Reduction     : ${res.savingsPct}% tokens saved`);
+    console.log(` - Raw Code Volume     : ${res.rawChars.toLocaleString()} chars (~${res.rawTokens.toLocaleString()} estimated tokens)`);
+    console.log(` - Compressed Volume   : ${res.compressedChars.toLocaleString()} chars (~${res.compressedTokens.toLocaleString()} estimated tokens)`);
+    console.log(` - Token Reduction     : ${res.savingsPct}% estimated tokens saved`);
     console.log(` - Total Execution Time: ${res.totalTimeMs}ms (${res.avgLatencyMs}ms/file)`);
 
     const rawCost = (res.rawTokens / 1000000) * 3.00;
     const compressedCost = (res.compressedTokens / 1000000) * 3.00;
     const savedDollar = rawCost - compressedCost;
-    console.log(` - Projected Cost (Claude Sonnet @ $3/1M): $${rawCost.toFixed(4)} → $${compressedCost.toFixed(4)} (Saved $${savedDollar.toFixed(4)}/call)`);
+    console.log(` - Estimated Cost at $3/1M (heuristic tokens): $${rawCost.toFixed(4)} → $${compressedCost.toFixed(4)} (Estimated saved $${savedDollar.toFixed(4)}/call)`);
   }
 
   console.log("\n===========================================================");

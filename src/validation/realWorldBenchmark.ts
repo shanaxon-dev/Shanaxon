@@ -3,28 +3,29 @@ import * as path from 'path';
 import { CorpusBuilder, CorpusDefinition } from './corpusBuilder';
 import { OptimizerCalibrator } from './optimizerCalibrator';
 import { EconomicValidator, SingleTaskValidationResult } from './economicValidator';
-import { runTokenAccuracyValidation } from './tokenAccuracyValidator';
 import { ProviderUsageCapturer } from '../telemetry/providerUsageCapturer';
 import { ValidationReporter } from '../reporting/validationReporter';
 
 export interface AggregateValidationRunSummary {
   runDate: string;
   totalCorpusTasks: number;
+  corpusVersion: string;
+  corpusProvenanceNote: string;
 
-  // Question 1 Summary: Token Reduction
+  // Question 1 Summary: Token Reduction (heuristic token estimator)
   q1_tokensReducedCount: number;
   q1_avgTokenReductionPct: number;
 
-  // Question 2 Summary: Quality Retention
+  // Question 2 Summary: Quality Retention (deterministic gate + optional local proxy)
   q2_qualityMaintainedCount: number;
   q2_qualityMaintainedRatePct: number;
   q2_falseOptimizationCount: number; // Optimized when quality failed (Target: 0)
 
-  // Question 3 Summary: Total Economic Cost Reduction
+  // Question 3 Summary: Total Estimated Economic Cost Reduction
   q3_costReducedCount: number;
   q3_correctAbstentionCount: number;  // Correctly fell back to baseline when savings <= 0
   q3_totalBaselineSpendUsd: number;
-  q3_totalTokenistSpendUsd: number;
+  q3_totalOptimizedSpendUsd: number;
   q3_totalOptimizerOverheadUsd: number;
   q3_netSavingsUsd: number;
   q3_netSavingsPct: number;
@@ -32,23 +33,46 @@ export interface AggregateValidationRunSummary {
 
   // Evaluation & Provenance Metadata
   totalEvaluationCostUsd: number;
-  tokenistRepoTaskCount: number;
-  externalRepoTaskCount: number;
+  localWorkspaceTaskCount: number;
+  syntheticFixtureTaskCount: number;
   results: SingleTaskValidationResult[];
 }
 
 export async function runRealWorldValidationBenchmark(workspaceRoot: string): Promise<AggregateValidationRunSummary> {
   console.log('===========================================================');
-  console.log('SHANAXON v6.1 — REAL-WORLD ECONOMIC & QUALITY VALIDATION');
+  console.log('SHANAXON v6.1.1 — LOCAL CORPUS ECONOMIC & QUALITY VALIDATION');
   console.log('===========================================================');
 
-  // 1. Build or Load Dual-Corpus (60% Tokenist / 40% External Pinned Repos)
+  // 1. Build or Load Local Validation Corpus (workspace snapshots + synthetic fixtures)
   const corpusBuilder = new CorpusBuilder(workspaceRoot);
   let corpus: CorpusDefinition;
   try {
-    corpus = corpusBuilder.loadCorpus();
+    const loaded = corpusBuilder.loadCorpus();
+    const loadedLocal = Array.isArray(loaded.tasks)
+      ? loaded.tasks.filter(t => t.provenance?.provenanceType === 'local_workspace_snapshot').length
+      : 0;
+    const loadedSynthetic = Array.isArray(loaded.tasks)
+      ? loaded.tasks.filter(t => t.provenance?.provenanceType === 'synthetic_fixture').length
+      : 0;
+    const ratiosMatch =
+      loaded.totalTasks > 0 &&
+      Math.abs((loadedLocal / loaded.totalTasks) * 100 - loaded.localWorkspaceRatioPct) < 0.2 &&
+      Math.abs((loadedSynthetic / loaded.totalTasks) * 100 - loaded.syntheticFixtureRatioPct) < 0.2;
+    if (
+      loaded.version === '1.1.0' &&
+      typeof loaded.provenanceNote === 'string' &&
+      Array.isArray(loaded.tasks) &&
+      loaded.totalTasks === loaded.tasks.length &&
+      loadedLocal + loadedSynthetic === loaded.totalTasks &&
+      ratiosMatch
+    ) {
+      corpus = loaded;
+    } else {
+      console.log('Rebuilding 200-task corpus (local workspace snapshots + synthetic fixtures)...');
+      corpus = await corpusBuilder.buildAndSaveCorpus();
+    }
   } catch {
-    console.log('Building initial 200-task corpus (60% Tokenist / 40% External Pinned)...');
+    console.log('Building initial 200-task local corpus (local workspace snapshots + synthetic fixtures)...');
     corpus = await corpusBuilder.buildAndSaveCorpus();
   }
 
@@ -78,19 +102,19 @@ export async function runRealWorldValidationBenchmark(workspaceRoot: string): Pr
   let q3_costReducedCount = 0;
   let q3_correctAbstentionCount = 0;
   let totalBaselineSpend = 0;
-  let totalTokenistSpend = 0;
+  let totalOptimizedSpend = 0;
   let totalOptimizerOverhead = 0;
   let totalEvaluationCostUsd = 0;
   let overallSuccessCount = 0;
 
-  let tokenistRepoTaskCount = 0;
-  let externalRepoTaskCount = 0;
+  let localWorkspaceTaskCount = 0;
+  let syntheticFixtureTaskCount = 0;
 
   for (const r of results) {
-    if (r.provenance.repository === 'Darshitakhanna/tokenist') {
-      tokenistRepoTaskCount++;
+    if (r.provenance.provenanceType === 'local_workspace_snapshot') {
+      localWorkspaceTaskCount++;
     } else {
-      externalRepoTaskCount++;
+      syntheticFixtureTaskCount++;
     }
 
     totalEvaluationCostUsd += r.evaluationCostUsd;
@@ -109,7 +133,7 @@ export async function runRealWorldValidationBenchmark(workspaceRoot: string): Pr
     }
 
     totalBaselineSpend += r.baselineTotalCostUsd;
-    totalTokenistSpend += r.tokenistTotalCostUsd;
+    totalOptimizedSpend += r.optimizedTotalCostUsd;
     totalOptimizerOverhead += r.optimizerOverheadCostUsd;
 
     if (r.question3_totalCostReduced) {
@@ -125,7 +149,7 @@ export async function runRealWorldValidationBenchmark(workspaceRoot: string): Pr
     }
   }
 
-  const netSavingsUsd = parseFloat((totalBaselineSpend - totalTokenistSpend).toFixed(6));
+  const netSavingsUsd = parseFloat((totalBaselineSpend - totalOptimizedSpend).toFixed(6));
   const netSavingsPct = totalBaselineSpend > 0 ? parseFloat(((netSavingsUsd / totalBaselineSpend) * 100).toFixed(2)) : 0;
   const avgTokenReductionPct = q1_reducedTokensCount > 0 ? parseFloat((sumTokenReductionPct / q1_reducedTokensCount).toFixed(2)) : 0;
   const qualityMaintainedRatePct = parseFloat(((q2_qualityMaintainedCount / results.length) * 100).toFixed(1));
@@ -134,6 +158,8 @@ export async function runRealWorldValidationBenchmark(workspaceRoot: string): Pr
   const summary: AggregateValidationRunSummary = {
     runDate: new Date().toISOString(),
     totalCorpusTasks: results.length,
+    corpusVersion: corpus.version,
+    corpusProvenanceNote: corpus.provenanceNote,
     q1_tokensReducedCount: q1_reducedTokensCount,
     q1_avgTokenReductionPct: avgTokenReductionPct,
     q2_qualityMaintainedCount,
@@ -142,14 +168,14 @@ export async function runRealWorldValidationBenchmark(workspaceRoot: string): Pr
     q3_costReducedCount,
     q3_correctAbstentionCount,
     q3_totalBaselineSpendUsd: parseFloat(totalBaselineSpend.toFixed(6)),
-    q3_totalTokenistSpendUsd: parseFloat(totalTokenistSpend.toFixed(6)),
+    q3_totalOptimizedSpendUsd: parseFloat(totalOptimizedSpend.toFixed(6)),
     q3_totalOptimizerOverheadUsd: parseFloat(totalOptimizerOverhead.toFixed(6)),
     q3_netSavingsUsd: netSavingsUsd,
     q3_netSavingsPct: netSavingsPct,
     q3_overallTaskSuccessRatePct: overallTaskSuccessRatePct,
     totalEvaluationCostUsd: parseFloat(totalEvaluationCostUsd.toFixed(6)),
-    tokenistRepoTaskCount,
-    externalRepoTaskCount,
+    localWorkspaceTaskCount,
+    syntheticFixtureTaskCount,
     results,
   };
 
@@ -176,10 +202,10 @@ export async function runRealWorldValidationBenchmark(workspaceRoot: string): Pr
 
 if (require.main === module) {
   runRealWorldValidationBenchmark(process.cwd()).then(s => {
-    console.log(`\nValidation Summary:`);
-    console.log(`- Total Tasks: ${s.totalCorpusTasks}`);
+    console.log(`\nValidation Summary (local corpus, heuristic token estimates):`);
+    console.log(`- Total Tasks: ${s.totalCorpusTasks} (${s.localWorkspaceTaskCount} local workspace, ${s.syntheticFixtureTaskCount} synthetic)`);
     console.log(`- Overall Task Success Rate: ${s.q3_overallTaskSuccessRatePct}%`);
-    console.log(`- Net Financial Savings: $${s.q3_netSavingsUsd} (${s.q3_netSavingsPct}%)`);
-    console.log(`- False Optimization Rate: ${s.q2_falseOptimizationCount}`);
+    console.log(`- Estimated Net Financial Savings: $${s.q3_netSavingsUsd} (${s.q3_netSavingsPct}%)`);
+    console.log(`- False Optimizations: ${s.q2_falseOptimizationCount}`);
   });
 }

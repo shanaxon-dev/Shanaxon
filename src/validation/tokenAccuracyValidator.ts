@@ -2,29 +2,37 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { Tokenizer } from '../core/tokenizer';
 
-export interface TokenCalibrationResult {
+export interface TokenEstimatorComparisonResult {
   sampledFilesCount: number;
   totalCharacters: number;
-  heuristicTotalTokens: number;
-  tokenizerTotalTokens: number;
-  heuristicMeanErrorPct: number;
-  tokenizerMeanErrorPct: number;
-  recommendedCounter: 'tokenizer' | 'heuristic';
-  correctionFactor: number;
+  genericHeuristicTotalTokens: number;
+  structureAwareHeuristicTotalTokens: number;
+  meanRelativeDifferencePct: number;
+  recommendedEstimator: 'structure-aware-heuristic' | 'generic-chars-per-token';
+  groundTruthExternalTokenizerUsed: false;
+  methodologyNote: string;
+  charsPerTokenCalibrationFactor: number;
   samples: Array<{
     filePath: string;
     chars: number;
-    heuristicTokens: number;
-    tokenizerTokens: number;
-    variancePct: number;
+    genericHeuristicTokens: number;
+    structureAwareHeuristicTokens: number;
+    relativeDifferencePct: number;
   }>;
 }
 
 /**
- * Validates token count accuracy across source code files and prose documentation,
- * comparing generic character division (`chars / 3.8`) against structure-aware BPE counting.
+ * Compares two local token-count heuristics across workspace source files:
+ * - generic character division (`ceil(chars / 3.8)`)
+ * - Shanaxon's extension/structure-aware char-ratio heuristic (`Tokenizer.countTokens`)
+ *
+ * IMPORTANT: Neither heuristic is an actual BPE tokenizer and no external
+ * tokenizer (tiktoken, Anthropic, provider usage headers, etc.) is called here.
+ * The structure-aware estimator is treated as the local reference, so the
+ * differences reported below are agreement with that heuristic, not accuracy
+ * against ground-truth model tokenization.
  */
-export async function runTokenAccuracyValidation(workspaceRoot: string): Promise<TokenCalibrationResult> {
+export async function runTokenEstimatorComparison(workspaceRoot: string): Promise<TokenEstimatorComparisonResult> {
   const sampleDir = path.resolve(workspaceRoot, 'src');
   const files: string[] = [];
 
@@ -49,9 +57,9 @@ export async function runTokenAccuracyValidation(workspaceRoot: string): Promise
   }
 
   let totalChars = 0;
-  let heuristicTotal = 0;
-  let tokenizerTotal = 0;
-  const samples: TokenCalibrationResult['samples'] = [];
+  let genericTotal = 0;
+  let structureAwareTotal = 0;
+  const samples: TokenEstimatorComparisonResult['samples'] = [];
 
   for (const file of files) {
     try {
@@ -61,39 +69,43 @@ export async function runTokenAccuracyValidation(workspaceRoot: string): Promise
       const chars = text.length;
       totalChars += chars;
 
-      const heuristicTokens = Math.ceil(chars / 3.8);
-      const tokenizerTokens = Tokenizer.countTokens(text, file);
+      const genericHeuristicTokens = Math.ceil(chars / 3.8);
+      const structureAwareHeuristicTokens = Tokenizer.countTokens(text, file);
 
-      heuristicTotal += heuristicTokens;
-      tokenizerTotal += tokenizerTokens;
+      genericTotal += genericHeuristicTokens;
+      structureAwareTotal += structureAwareHeuristicTokens;
 
-      const diff = Math.abs(heuristicTokens - tokenizerTokens);
-      const variancePct = tokenizerTokens > 0 ? parseFloat(((diff / tokenizerTokens) * 100).toFixed(2)) : 0;
+      const diff = Math.abs(genericHeuristicTokens - structureAwareHeuristicTokens);
+      const relativeDifferencePct =
+        structureAwareHeuristicTokens > 0 ? parseFloat(((diff / structureAwareHeuristicTokens) * 100).toFixed(2)) : 0;
 
       samples.push({
         filePath: path.relative(workspaceRoot, file).replace(/\\/g, '/'),
         chars,
-        heuristicTokens,
-        tokenizerTokens,
-        variancePct,
+        genericHeuristicTokens,
+        structureAwareHeuristicTokens,
+        relativeDifferencePct,
       });
     } catch {}
   }
 
-  const correctionFactor = tokenizerTotal > 0 ? parseFloat((totalChars / tokenizerTotal).toFixed(2)) : 3.8;
-  const meanVariance = samples.length > 0
-    ? parseFloat((samples.reduce((acc, s) => acc + s.variancePct, 0) / samples.length).toFixed(2))
+  const charsPerTokenCalibrationFactor =
+    structureAwareTotal > 0 ? parseFloat((totalChars / structureAwareTotal).toFixed(2)) : 3.8;
+  const meanRelativeDifferencePct = samples.length > 0
+    ? parseFloat((samples.reduce((acc, s) => acc + s.relativeDifferencePct, 0) / samples.length).toFixed(2))
     : 0;
 
   return {
     sampledFilesCount: samples.length,
     totalCharacters: totalChars,
-    heuristicTotalTokens: heuristicTotal,
-    tokenizerTotalTokens: tokenizerTotal,
-    heuristicMeanErrorPct: meanVariance,
-    tokenizerMeanErrorPct: 0, // Tokenizer is our reference baseline
-    recommendedCounter: 'tokenizer',
-    correctionFactor,
+    genericHeuristicTotalTokens: genericTotal,
+    structureAwareHeuristicTotalTokens: structureAwareTotal,
+    meanRelativeDifferencePct,
+    recommendedEstimator: 'structure-aware-heuristic',
+    groundTruthExternalTokenizerUsed: false,
+    methodologyNote:
+      'Local estimator comparison only: the structure-aware heuristic is used as reference; no external tokenizer or provider usage data validates absolute token counts.',
+    charsPerTokenCalibrationFactor,
     samples,
   };
 }

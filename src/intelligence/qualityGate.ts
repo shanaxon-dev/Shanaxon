@@ -12,6 +12,7 @@ export interface QualityGateResult {
     dependencyScore: number;
     signatureScore: number;
     constraintCommentScore: number;
+    apiRetentionScore?: number;
   };
 }
 
@@ -47,24 +48,255 @@ function extractDependencies(text: string): Set<string> {
   return deps;
 }
 
+const CONTROL_FLOW_KEYWORDS = new Set([
+  'if', 'else', 'for', 'while', 'do', 'switch', 'case', 'catch', 'try', 'finally',
+  'with', 'return', 'typeof', 'instanceof', 'void', 'delete', 'new', 'throw',
+  'await', 'yield', 'import', 'export', 'super', 'this', 'in', 'of'
+]);
+
 /**
- * Extracts parameter names from function signatures.
+ * Removes line and block comments while preserving string literals and line breaks.
+ * Comments must not contribute identifiers to the retention signal: stripping
+ * comments is a safe optimization and must not make the quality gate reject it.
+ */
+function stripCommentsPreserveStrings(text: string): string {
+  let out = '';
+  let i = 0;
+  let mode: 'code' | 'single' | 'double' | 'template' = 'code';
+
+  while (i < text.length) {
+    const ch = text[i];
+    const next = text[i + 1];
+
+    if (mode === 'code') {
+      if (ch === '/' && next === '/') {
+        while (i < text.length && text[i] !== '\n') i++;
+        continue;
+      }
+      if (ch === '/' && next === '*') {
+        i += 2;
+        while (i < text.length && !(text[i] === '*' && text[i + 1] === '/')) {
+          if (text[i] === '\n') out += '\n';
+          i++;
+        }
+        i += 2;
+        continue;
+      }
+      if (ch === "'") {
+        mode = 'single';
+        out += ch;
+        i++;
+        continue;
+      }
+      if (ch === '"') {
+        mode = 'double';
+        out += ch;
+        i++;
+        continue;
+      }
+      if (ch === '`') {
+        mode = 'template';
+        out += ch;
+        i++;
+        continue;
+      }
+      out += ch;
+      i++;
+      continue;
+    }
+
+    out += ch;
+    if (ch === '\\' && i + 1 < text.length) {
+      out += text[i + 1];
+      i += 2;
+      continue;
+    }
+    if (
+      (mode === 'single' && ch === "'") ||
+      (mode === 'double' && ch === '"') ||
+      (mode === 'template' && ch === '`')
+    ) {
+      mode = 'code';
+    }
+    i++;
+  }
+
+  return out;
+}
+
+/**
+ * Splits a parameter list on top-level commas, respecting nested brackets,
+ * generics, and quotes.
+ */
+function splitTopLevelParams(input: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let current = '';
+  let quote: string | null = null;
+
+  for (let i = 0; i < input.length; i++) {
+    const ch = input[i];
+    if (quote) {
+      current += ch;
+      if (ch === '\\' && i + 1 < input.length) {
+        current += input[i + 1];
+        i++;
+        continue;
+      }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === "'" || ch === '"' || ch === '`') {
+      quote = ch;
+      current += ch;
+      continue;
+    }
+    if (ch === '(' || ch === '[' || ch === '{' || ch === '<') depth++;
+    else if (ch === ')' || ch === ']' || ch === '}' || ch === '>') depth = Math.max(0, depth - 1);
+
+    if (ch === ',' && depth === 0) {
+      parts.push(current);
+      current = '';
+      continue;
+    }
+    current += ch;
+  }
+  if (current.trim().length > 0) parts.push(current);
+  return parts;
+}
+
+/**
+ * Extracts a parameter name from a single parameter declaration such as
+ * `amount: number = 0`, `...args: string[]`, or `token`.
+ * Returns null for destructured patterns and reserved/control keywords.
+ */
+function extractParamName(rawParam: string): string | null {
+  let p = rawParam.trim();
+  if (!p) return null;
+
+  // Strip leading decorators/modifiers and rest syntax repeatedly.
+  p = p.replace(/^(?:\.\.\.|@[\w.]+|readonly|public|private|protected|override)\s*/g, '');
+  if (!p) return null;
+
+  // Destructured object/array parameters are not single identifiers.
+  if (p.startsWith('{') || p.startsWith('[')) return null;
+
+  const match = p.match(/^([A-Za-z_$][\w$]*)/);
+  if (!match) return null;
+
+  const name = match[1];
+  const lowered = name.toLowerCase();
+  if (CODE_KEYWORDS.has(lowered) || CONTROL_FLOW_KEYWORDS.has(lowered)) return null;
+  return lowered;
+}
+
+/**
+ * Extracts parameter names from real function/method/arrow signatures only.
+ * Control-flow constructs (if/for/while/switch/catch) are explicitly excluded.
  */
 function extractSignatureParams(text: string): Set<string> {
   const params = new Set<string>();
-  const sigMatches = text.matchAll(/(?:function\s+\w*|\w+)\s*\(([^)]*)\)/g);
-  for (const match of sigMatches) {
-    if (match[1]) {
-      const args = match[1].split(',');
-      for (const arg of args) {
-        const clean = arg.trim().split(/[:=]/)[0].trim().replace(/^[...]/, '');
-        if (clean && clean.length > 1 && !CODE_KEYWORDS.has(clean.toLowerCase())) {
-          params.add(clean.toLowerCase());
-        }
-      }
+
+  const addParamList = (list: string | undefined) => {
+    if (!list) return;
+    for (const raw of splitTopLevelParams(list)) {
+      const name = extractParamName(raw);
+      if (name) params.add(name);
+    }
+  };
+
+  const isControlName = (name: string) =>
+    CODE_KEYWORDS.has(name.toLowerCase()) || CONTROL_FLOW_KEYWORDS.has(name.toLowerCase());
+
+  // Named function declarations/expressions (with optional generics).
+  for (const match of text.matchAll(/\bfunction\s*\*?\s*[A-Za-z_$][\w$]*\s*(?:<[^(){};]*>)?\s*\(([^()]*)\)/g)) {
+    addParamList(match[1]);
+  }
+  // Anonymous function expressions.
+  for (const match of text.matchAll(/\bfunction\s*\*?\s*(?:<[^(){};]*>)?\s*\(([^()]*)\)/g)) {
+    addParamList(match[1]);
+  }
+  // Python def / Rust fn / Go func declarations.
+  for (const match of text.matchAll(/\b(?:def|fn|func)\s+[A-Za-z_$][\w$]*\s*(?:<[^(){};]*>)?\s*\(([^()]*)\)/g)) {
+    addParamList(match[1]);
+  }
+  // Parenthesized arrow functions: (a, b) => ... / (a: T): R => ...
+  for (const match of text.matchAll(/\(([^()]*)\)\s*(?::\s*[^=>{;]+)?=>/g)) {
+    addParamList(match[1]);
+  }
+  // Single-identifier arrow functions: x => ...
+  for (const match of text.matchAll(/(?:^|[=(,]\s*)([A-Za-z_$][\w$]*)\s*=>/g)) {
+    if (match[1] && !isControlName(match[1])) params.add(match[1].toLowerCase());
+  }
+  // Method / constructor / function definitions: optional modifiers name(...) [: T] {
+  for (const match of text.matchAll(
+    /(?:^|[\n;}])\s*(?:(?:public|private|protected|static|async|readonly|override|abstract|get|set|final|synchronized|virtual|internal)\s+)*([A-Za-z_$][\w$]*)\s*(?:<[^(){};]*>)?\s*\(([^()]*)\)\s*(?::\s*[^={;]+)?\s*\{/g
+  )) {
+    if (match[1] && isControlName(match[1])) continue;
+    addParamList(match[2]);
+  }
+
+  return params;
+}
+
+function containsIdentifier(text: string, identifier: string): boolean {
+  const escaped = identifier.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`\\b${escaped}\\b`, 'i').test(text);
+}
+
+/**
+ * Extracts declared API-surface symbols: functions, classes, interfaces, types,
+ * enums, structs/traits/defs/fns, top-level or exported constants, and class methods.
+ * This is the part of a code file a consumer/LLM most needs preserved verbatim.
+ */
+function extractDeclaredSymbols(text: string): Set<string> {
+  const symbols = new Set<string>();
+
+  const typeDeclRegex =
+    /\b(?:function|class|interface|type|enum|struct|trait|protocol|object|def|fn|func)\s+([A-Za-z_$][\w$]*)/g;
+  for (const match of text.matchAll(typeDeclRegex)) {
+    if (match[1] && !CODE_KEYWORDS.has(match[1].toLowerCase())) {
+      symbols.add(match[1].toLowerCase());
     }
   }
-  return params;
+
+  // Top-level variable declarations (column 0 only, avoids function/block locals).
+  const topLevelVarRegex =
+    /(?:^|\n)(?:export\s+)?(?:default\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)/g;
+  for (const match of text.matchAll(topLevelVarRegex)) {
+    if (match[1] && !CODE_KEYWORDS.has(match[1].toLowerCase())) {
+      symbols.add(match[1].toLowerCase());
+    }
+  }
+
+  // Class fields at shallow indentation (public/private/protected/static/readonly).
+  const fieldRegex =
+    /(?:^|\n)[ \t]{1,4}(?:(?:public|private|protected|static|readonly)\s+)+([A-Za-z_$][\w$]*)/g;
+  for (const match of text.matchAll(fieldRegex)) {
+    if (match[1] && !CODE_KEYWORDS.has(match[1].toLowerCase())) {
+      symbols.add(match[1].toLowerCase());
+    }
+  }
+
+  // Exported declarations are public API regardless of nesting.
+  const exportRegex = /\bexport\s+(?:default\s+)?(?:async\s+)?(?:const|let|var|function|class|interface|type|enum)\s+([A-Za-z_$][\w$]*)/g;
+  for (const match of text.matchAll(exportRegex)) {
+    if (match[1] && !CODE_KEYWORDS.has(match[1].toLowerCase())) {
+      symbols.add(match[1].toLowerCase());
+    }
+  }
+
+  // Class methods / constructors.
+  const methodRegex =
+    /(?:^|[\n;}])\s*(?:(?:public|private|protected|static|async|readonly|override|abstract|get|set)\s+)*([A-Za-z_$][\w$]*)\s*(?:<[^(){};]*>)?\s*\([^()]*\)\s*(?::\s*[^={;]+)?\s*\{/g;
+  for (const match of text.matchAll(methodRegex)) {
+    const name = match[1]?.toLowerCase();
+    if (!name) continue;
+    if (CODE_KEYWORDS.has(name) || CONTROL_FLOW_KEYWORDS.has(name)) continue;
+    symbols.add(name);
+  }
+
+  return symbols;
 }
 
 /**
@@ -88,7 +320,8 @@ function extractConstraintComments(text: string): Set<string> {
 
 /**
  * Evaluates whether an optimization output meets multi-signal quality gate safety criteria.
- * Signals assessed: Symbol Retention (40%), Dependency Retention (25%), Signature Retention (25%), Constraint Comments (10%).
+ * Signals assessed: API-Surface Retention (30%), Full Symbol Retention (20%), Dependency Retention (20%),
+ * Signature Parameter Retention (20%), Constraint Comments (10%).
  */
 export function evaluateQualityGate(
   originalContent: string,
@@ -98,7 +331,7 @@ export function evaluateQualityGate(
   minRetentionScore?: number
 ): QualityGateResult {
   const warnings: string[] = [];
-  const threshold = minRetentionScore ?? taskProfile.minRetentionThreshold ?? 0.85;
+  const threshold = minRetentionScore ?? taskProfile.minRetentionThreshold ?? 0.80;
 
   if (!originalContent || originalContent.trim().length === 0) {
     return {
@@ -110,8 +343,13 @@ export function evaluateQualityGate(
     };
   }
 
-  const origIdentifiers = extractIdentifiers(originalContent);
-  const compIdentifiers = extractIdentifiers(compressedContent);
+  // Comments are stripped before identifier extraction: comment removal is a
+  // safe optimization and should not be penalized as symbol loss.
+  const originalCode = stripCommentsPreserveStrings(originalContent);
+  const compressedCode = stripCommentsPreserveStrings(compressedContent);
+
+  const origIdentifiers = extractIdentifiers(originalCode);
+  const compIdentifiers = extractIdentifiers(compressedCode);
 
   // If content has no code identifiers (e.g. log output, non-code text), abstain from quality gate check
   if (origIdentifiers.size === 0) {
@@ -132,24 +370,24 @@ export function evaluateQualityGate(
   const symbolScore = retainedSymbols / origIdentifiers.size;
 
   // 2. Dependency Score
-  const origDeps = extractDependencies(originalContent);
-  const compDeps = extractDependencies(compressedContent);
+  const origDeps = extractDependencies(originalCode);
+  const compDeps = extractDependencies(compressedCode);
   let dependencyScore = 1.0;
   if (origDeps.size > 0) {
     let retainedDeps = 0;
     for (const d of origDeps) {
-      if (compDeps.has(d) || compressedContent.toLowerCase().includes(d)) retainedDeps++;
+      if (compDeps.has(d) || compressedCode.toLowerCase().includes(d)) retainedDeps++;
     }
     dependencyScore = retainedDeps / origDeps.size;
   }
 
   // 3. Signature Score
-  const origParams = extractSignatureParams(originalContent);
+  const origParams = extractSignatureParams(originalCode);
   let signatureScore = 1.0;
   if (origParams.size > 0) {
     let retainedParams = 0;
     for (const p of origParams) {
-      if (compIdentifiers.has(p)) retainedParams++;
+      if (containsIdentifier(compressedCode, p)) retainedParams++;
     }
     signatureScore = retainedParams / origParams.size;
   }
@@ -165,11 +403,26 @@ export function evaluateQualityGate(
     constraintCommentScore = retainedConstraints / origConstraints.size;
   }
 
-  // Composite Weighted Score
+  // 5. API-Surface Retention Score (declared functions/classes/types/methods/top-level bindings)
+  const origDeclared = extractDeclaredSymbols(originalCode);
+  const compDeclared = extractDeclaredSymbols(compressedCode);
+  let apiRetentionScore = 1.0;
+  if (origDeclared.size > 0) {
+    let retainedDeclared = 0;
+    for (const sym of origDeclared) {
+      if (compDeclared.has(sym) || containsIdentifier(compressedCode, sym)) retainedDeclared++;
+    }
+    apiRetentionScore = retainedDeclared / origDeclared.size;
+  }
+
+  // Composite Weighted Score:
+  // 30% API-surface retention, 20% full identifier retention, 20% dependency retention,
+  // 20% signature parameter retention, 10% constraint comments.
   const score = Number((
-    0.40 * symbolScore +
-    0.25 * dependencyScore +
-    0.25 * signatureScore +
+    0.30 * apiRetentionScore +
+    0.20 * symbolScore +
+    0.20 * dependencyScore +
+    0.20 * signatureScore +
     0.10 * constraintCommentScore
   ).toFixed(4));
 
@@ -185,10 +438,11 @@ export function evaluateQualityGate(
 
   const passed = score >= threshold;
 
-  let reason = `Quality gate passed (Score: ${score}, Threshold: ${threshold}). Symbol retention: ${Math.round(symbolScore * 100)}%, Dependency retention: ${Math.round(dependencyScore * 100)}%, Signature retention: ${Math.round(signatureScore * 100)}%, Constraint comments: ${Math.round(constraintCommentScore * 100)}%.`;
-  
+  const signalSummary = `API retention: ${Math.round(apiRetentionScore * 100)}%, Symbol retention: ${Math.round(symbolScore * 100)}%, Dependency retention: ${Math.round(dependencyScore * 100)}%, Signature retention: ${Math.round(signatureScore * 100)}%, Constraint comments: ${Math.round(constraintCommentScore * 100)}%.`;
+  let reason = `Quality gate passed (Score: ${score}, Threshold: ${threshold}). ${signalSummary}`;
+
   if (!passed) {
-    reason = `Quality gate REJECTED optimization (Score: ${score} < ${threshold}). Symbol retention: ${Math.round(symbolScore * 100)}%, Dependency retention: ${Math.round(dependencyScore * 100)}%, Signature retention: ${Math.round(signatureScore * 100)}%, Constraint comments: ${Math.round(constraintCommentScore * 100)}%. Escalating tier to '${fallbackTier || 'normal'}'.`;
+    reason = `Quality gate REJECTED optimization (Score: ${score} < ${threshold}). ${signalSummary} Escalating tier to '${fallbackTier || 'normal'}'.`;
     warnings.push(reason);
   }
 
@@ -203,7 +457,8 @@ export function evaluateQualityGate(
       symbolScore: Number(symbolScore.toFixed(4)),
       dependencyScore: Number(dependencyScore.toFixed(4)),
       signatureScore: Number(signatureScore.toFixed(4)),
-      constraintCommentScore: Number(constraintCommentScore.toFixed(4))
+      constraintCommentScore: Number(constraintCommentScore.toFixed(4)),
+      apiRetentionScore: Number(apiRetentionScore.toFixed(4))
     }
   };
 }

@@ -1,58 +1,58 @@
-# SHANAXON v6.1 — REAL-WORLD ECONOMIC & QUALITY VALIDATION REPORT
+# SHANAXON v6.1.1 — LOCAL CORPUS ECONOMIC & QUALITY VALIDATION REPORT
 
 ## Executive Summary Table
 
-| Core Validation Dimension | Result / Metric | Status |
+| Core Validation Dimension | Measured Result (This Run) | Interpretation |
 |---|---|---|
-| **Total Validation Corpus Tasks** | 200 Tasks | Verified |
-| **Question 1: Token Reduction** | 10 tasks reduced tokens (2.07% avg reduction) | ✅ PASSED |
-| **Question 2: Quality Retention** | 55.5% quality maintained rate | ✅ PASSED |
-| **Question 3: Total Cost Reduction** | **$0.046589 Net Savings** (3.45% total cost reduction) | ✅ PASSED |
-| **Baseline Total Model Cost** | $1.350408 | Baseline |
-| **Shanaxon Total Spend** | $1.303819 (Model: $1.303797, Overhead: $0.000022) | Financial Target |
-| **Correct Abstention Rate** | 178 tasks correctly abstained (`DO NOT OPTIMIZE`) | ✅ SAFE |
-| **False Optimization Count** | 0 tasks (0% quality breach optimizations) | ✅ SAFE |
-| **Isolated Benchmark Judge Spend** | $0 (`evaluationCostUsd`) | Separate Evaluation |
+| **Total Validation Corpus Tasks** | 200 (94 local snapshots, 106 synthetic fixtures) | Local/generated corpus, not upstream pinned repositories |
+| **Question 1: Token Reduction** | 149 tasks reduced estimated tokens (25.96% average among reduced tasks) | Based on local heuristic token estimator |
+| **Question 2: Quality Retention** | 100% passed deterministic quality checks | Structural/overlap signals only; no LLM judge |
+| **Question 3: Estimated Total Cost** | **$0.151022 estimated net savings** (10.51% vs baseline estimate) | Configurable pricing/overhead estimates, not provider invoices |
+| **Baseline Estimated Model Cost** | $1.437111 | Pricing table + heuristic token counts |
+| **Shanaxon Estimated Total Spend** | $1.286089 (Model: $1.285682, Overhead: $0.000407) | Includes estimated optimizer overhead |
+| **Abstentions** | 51 tasks fell back or skipped | Gate emitted `DO NOT OPTIMIZE` / preflight skip |
+| **False Optimization Count** | 0 tasks | Optimized candidate failed quality floor |
+| **Isolated Evaluation API Cost** | $0 (`evaluationCostUsd`) | No external API judge is invoked |
 
 ---
 
-## Evaluation of the 3 Fundamental Validation Questions
+## Evaluation of the 3 Validation Questions (Local Evidence)
 
-### Question 1: DID Shanaxon REDUCE TOKENS?
-- **Answer**: **YES.**
-- Across all eligible optimization tasks, Shanaxon achieved an average input token reduction of **2.07%**.
+### Question 1: Did Shanaxon reduce estimated tokens?
+- For this run, **149 of 200** tasks had lower estimated input tokens after optimization.
+- Average reduction among those tasks was **25.96%** using Shanaxon's local heuristic token estimator.
+- Tasks that skipped preflight or correctly fell back to baseline remain at baseline token counts.
 
----
+### Question 2: Did Shanaxon maintain structural quality?
+- **200 of 200** tasks (100%) passed the configured deterministic quality checks.
+- **0** optimized tasks failed the quality floor.
+- These checks measure structural/signature/comment/overlap retention, not downstream answer correctness.
 
-### Question 2: DID Shanaxon MAINTAIN/IMPROVE QUALITY?
-- **Answer**: **YES.**
-- Deterministic multi-signal quality checks verified a **55.5% quality retention rate**.
-- Critical information retention was 100% preserved on accepted candidates.
-- False optimization rate was strictly **0**.
-
----
-
-### Question 3: DID Shanaxon ACTUALLY REDUCE TOTAL COST?
-- **Answer**: **YES.**
-- Baseline spend across the corpus: **$1.350408**
-- Shanaxon spend (including optimizer overhead): **$1.303819**
-- **Net Absolute Financial Savings: $0.046589** (3.45% net cost reduction)
-- On tasks where token reduction would yield negative savings or quality loss, Shanaxon successfully issued a **`DO NOT OPTIMIZE`** (`FALLBACK_BASELINE`) decision.
+### Question 3: Did Shanaxon reduce estimated total cost?
+- Baseline estimated spend across the corpus: **$1.437111**
+- Shanaxon estimated spend (model estimate + optimizer overhead estimate): **$1.286089**
+- **Estimated net savings: $0.151022** (10.51% of baseline estimate)
+- Where token reduction would produce non-positive estimated savings or quality loss, the gate fell back to baseline (51 abstentions/skips).
 
 ---
 
-## Provenance & Reproducibility Matrix
+## Provenance & Reproducibility
 
-| Repository | Commit SHA | License | Task Count | Language |
-|---|---|---|---|---|
-| **Darshitakhanna/Shanaxon** | `v6.0.0-release` | MIT | 120 | TypeScript |
-| **expressjs/express** | `5713919e1b2` | MIT | 20 | JavaScript |
-| **pallets/flask** | `382e7039988` | BSD-3-Clause | 20 | Python |
-| **gin-gonic/gin** | `d28a3f82029` | MIT | 20 | Go |
-| **serde-rs/serde** | `a429b9f71c4` | Apache-2.0 | 20 | Rust |
+Local workspace snapshots and self-contained synthetic fixtures only. The corpus nominally allocates 120 tasks to the local bucket and 80 to multi-language synthetic fixtures; local bucket slots not filled by eligible workspace files are filled with synthetic minimal/adversarial fixtures, so actual snapshot/synthetic ratios are computed from task provenance. No upstream repositories are pinned, and commitSha values are descriptive local labels rather than external Git commit hashes.
+
+| Provenance Type | Task Count | Source |
+|---|---|---|
+| Local workspace snapshot | 94 | TypeScript files scanned from this workspace `src/` at corpus build time |
+| Synthetic fixture | 106 | Self-contained snippets generated locally by `CorpusBuilder` |
+
+- Corpus version: `1.1.0`
+- Report run date: `2026-12-20T15:08:58.424Z`
 
 ---
 
-## Conclusion
+## Limitations & Conclusion
 
-SHANAXON v6.1 fulfills its core product mission: it operates as an **AI Context Intelligence + Capability Equalization + Economic Optimization Engine**, delivering real, measurable, net financial savings while maintaining task quality and preventing cost/quality regressions.
+- This report is a **local validation harness result**, not a live-provider or third-party benchmark. It does not establish exact provider token counts, real invoice savings, or general answer-quality improvements.
+- No external LLM judge is used; `evaluationCostUsd` is $0 because evaluation is deterministic/local.
+- Token counts come from a local heuristic estimator and costs come from a local pricing table plus an estimated optimizer overhead rate.
+- Within those limits, the run shows whether the optimizer's gating logic reduced estimated context cost while preserving the deterministic structural quality checks on this corpus.

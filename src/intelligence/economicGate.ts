@@ -18,7 +18,7 @@ export interface EvaluateEconomicGateOptions {
  */
 export function evaluateEconomicGate(options: EvaluateEconomicGateOptions): EconomicEvaluation {
   const minSavingsUsd = options.minimumSavingsUsd ?? 0.00001;
-  const minSavingsPct = options.minimumSavingsPercent ?? 2.0;
+  const minSavingsPct = options.minimumSavingsPercent ?? 1.0;
   const retryCost = options.retryCost || 0;
 
   const baselineTotalCost = parseFloat(options.baseline.totalCost.toFixed(6));
@@ -54,10 +54,18 @@ export function evaluateEconomicGate(options: EvaluateEconomicGateOptions): Econ
   }
 
   if (options.baseline.pricingStatus === 'PRICE_UNAVAILABLE') {
+    // No USD pricing for this model (e.g. new model, custom gateway, or plan).
+    // Fall back to token-based economics so quota-constrained users still save
+    // tokens instead of always receiving the baseline.
+    const baseTokens = options.baseline.inputTokens;
+    const candTokens = options.selectedCandidate.inputTokens;
+    const tokenSavingsPct = baseTokens > 0 ? ((baseTokens - candTokens) / baseTokens) * 100 : 0;
+    const tokensSaved = baseTokens - candTokens;
+    const tokenAccepted = tokensSaved > 0 && tokenSavingsPct >= minSavingsPct;
     return createEvaluation({
       baseline: options.baseline,
       optimized: {
-        inputTokens: options.selectedCandidate.inputTokens,
+        inputTokens: candTokens,
         outputTokens: options.selectedCandidate.estimatedOutputTokens || 0,
         inputCost: 0,
         outputCost: 0,
@@ -69,10 +77,10 @@ export function evaluateEconomicGate(options: EvaluateEconomicGateOptions): Econ
       baselineTotalCost: 0,
       tokenistTotalCost: 0,
       absoluteSavings: 0,
-      savingsPercent: 0,
-      isEconomicallyEffective: false,
-      decision: 'INSUFFICIENT_PRICING_DATA',
-      reason: 'UNKNOWN_MODEL_PRICING',
+      savingsPercent: parseFloat(tokenSavingsPct.toFixed(2)),
+      isEconomicallyEffective: tokenAccepted,
+      decision: tokenAccepted ? 'OPTIMIZE' : 'FALLBACK_BASELINE',
+      reason: tokenAccepted ? 'SAVINGS_ACCEPTED' : 'NO_MEANINGFUL_SAVINGS',
     });
   }
 

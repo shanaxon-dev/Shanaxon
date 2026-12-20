@@ -107,7 +107,7 @@ export class DecisionDiagnosticEngine {
 
     if (fallbackCat.noMeaningfulSavings > 0) {
       recommendations.push(
-        `${fallbackCat.noMeaningfulSavings} tasks failed the minimum savings threshold ($0.00001 or 2% default). On low-cost models like gpt-4o-mini, larger context sizes or higher compression yield are required for net financial savings.`
+        `${fallbackCat.noMeaningfulSavings} tasks fell below the economic gate's default minimum savings thresholds ($0.00001 and 1% by default, or the configured SHANAXON_MIN_SAVINGS_* values). On low-cost models like gpt-4o-mini, larger context sizes or higher compression yield are required for net estimated financial savings.`
       );
     }
 
@@ -117,7 +117,7 @@ export class DecisionDiagnosticEngine {
       );
     } else {
       recommendations.push(
-        `Optimization rate is ${optimizationRatePct}%. Tokenist strictly enforces financial safety (net savings > $0), protecting users from paying more for optimizer overhead than they save on LLM tokens.`
+        `Optimization rate is ${optimizationRatePct}%. Shanaxon's economic gate enforces non-negative estimated net savings (with configurable minimum thresholds), avoiding optimizations whose estimated optimizer overhead exceeds token savings.`
       );
     }
 

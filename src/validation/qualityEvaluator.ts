@@ -2,7 +2,7 @@ import { CompressionTier } from '../types';
 import { evaluateQualityGate } from '../intelligence/qualityGate';
 import { Tokenizer } from '../core/tokenizer';
 
-export type EvaluationMethod = 'deterministic' | 'llm_judge' | 'hybrid';
+export type EvaluationMethod = 'deterministic' | 'deterministic_with_heuristic_proxy';
 
 export interface DeterministicQualityResult {
   symbolRetention: number;       // 0.0 - 1.0
@@ -14,23 +14,20 @@ export interface DeterministicQualityResult {
   score: number;                 // composite 0.0 - 1.0
 }
 
-export interface LlmJudgeDimensions {
-  correctness: number;         // 0.0 - 1.0
-  completeness: number;        // 0.0 - 1.0
-  relevance: number;           // 0.0 - 1.0
-  grounding: number;           // 0.0 - 1.0
-  instructionFollowing: number;// 0.0 - 1.0
-  nonHallucination: number;    // 0.0 - 1.0 (1 = zero hallucination)
-  answerUsefulness: number;    // 0.0 - 1.0
+export interface HeuristicProxyDimensions {
+  lengthRetentionRatio: number; // 0.0 - 1.0
+  keywordOverlapRatio: number;  // 0.0 - 1.0
+  symbolPreservationProxy: number; // 0.0 - 1.0
   reasoning: string;
 }
 
-export interface LlmJudgeResult {
-  judgeModel: string;
-  inputTokens: number;
-  outputTokens: number;
-  evaluationCostUsd: number;    // Explicitly isolated evaluation cost
-  dimensions: LlmJudgeDimensions;
+export interface HeuristicProxyResult {
+  evaluator: 'local-rule-based-length-retention-proxy-v1';
+  inputTokensEstimated: number;
+  outputTokensEstimated: number;
+  externalApiCalled: false;
+  evaluationCostUsd: 0;
+  dimensions: HeuristicProxyDimensions;
   score: number;                // 0.0 - 1.0
 }
 
@@ -39,8 +36,8 @@ export interface HybridQualityEvaluation {
   tier: CompressionTier;
   evaluationMethod: EvaluationMethod;
   deterministic: DeterministicQualityResult;
-  llmJudge?: LlmJudgeResult;
-  evaluationCostUsd: number;   // Total benchmark evaluation cost (separate from optimizer/model cost)
+  heuristicProxy?: HeuristicProxyResult;
+  evaluationCostUsd: number;   // Local evaluation cost; always 0 because no external API is called
   finalQualityScore: number;   // 0.0 - 1.0
   passedQualityFloor: boolean;
   qualityFloor: number;
@@ -58,9 +55,12 @@ export interface EvaluateQualityOptions {
 }
 
 /**
- * Hybrid Quality Evaluator.
- * Combines mandatory deterministic structural evaluation with an optional opt-in LLM judge.
- * Enforces strict cost isolation: LLM judge cost is saved into `evaluationCostUsd`.
+ * Quality evaluator used by the validation harness.
+ * Always runs deterministic AST/signature/comment overlap checks. Optionally
+ * adds a local rule-based heuristic proxy (enabled with
+ * SHANAXON_ENABLE_HEURISTIC_PROXY=true) that inspects text retention and
+ * keyword overlap. The proxy is NOT an LLM judge, calls no external API, and
+ * has zero evaluation cost; it is only a cheap secondary structural signal.
  */
 export async function evaluateQuality(options: EvaluateQualityOptions): Promise<HybridQualityEvaluation> {
   const qualityFloor = options.qualityFloor ?? 0.85;
@@ -89,29 +89,33 @@ export async function evaluateQuality(options: EvaluateQualityOptions): Promise<
     dependencyRetention: gateResult.signals?.dependencyScore ?? 0.9,
     signaturePreservation: gateResult.signals?.signatureScore ?? 0.9,
     criticalCommentScore: gateResult.signals?.constraintCommentScore ?? 1.0,
-    bm25OverlapScore: computeBm25Overlap(options.originalText, options.compressedText),
+    bm25OverlapScore: computeKeywordOverlap(options.originalText, options.compressedText),
     criticalInformationLoss: gateResult.warnings.some(w => w.includes('CRITICAL')) ? 1 : 0,
     score: gateResult.score,
   };
 
   let evaluationMethod: EvaluationMethod = 'deterministic';
-  let llmJudge: LlmJudgeResult | undefined = undefined;
-  let evaluationCostUsd = 0;
+  let heuristicProxy: HeuristicProxyResult | undefined = undefined;
+  const evaluationCostUsd = 0;
 
-  // 2. Optional LLM Judge Evaluation (Opt-in via SHANAXON_ENABLE_LLM_JUDGE=true)
-  const isLlmJudgeEnabled = process.env.SHANAXON_ENABLE_LLM_JUDGE === 'true' || process.env.SHANAXON_ENABLE_LLM_JUDGE === '1';
+  // 2. Optional local heuristic proxy (opt-in via SHANAXON_ENABLE_HEURISTIC_PROXY=true)
+  const isProxyEnabled =
+    process.env.SHANAXON_ENABLE_HEURISTIC_PROXY === 'true' || process.env.SHANAXON_ENABLE_HEURISTIC_PROXY === '1';
 
-  if (isLlmJudgeEnabled) {
-    evaluationMethod = 'hybrid';
-    llmJudge = runSimulatedLlmJudge(options.originalText, options.compressedText, options.taskQuery);
-    evaluationCostUsd = llmJudge.evaluationCostUsd;
+  if (isProxyEnabled) {
+    evaluationMethod = 'deterministic_with_heuristic_proxy';
+    heuristicProxy = runRuleBasedHeuristicProxy(
+      options.originalText,
+      options.compressedText,
+      deterministic
+    );
   }
 
   // 3. Composite Final Score Calculation
   let finalQualityScore = deterministic.score;
-  if (llmJudge) {
-    // 70% deterministic + 30% LLM judge
-    finalQualityScore = parseFloat((0.7 * deterministic.score + 0.3 * llmJudge.score).toFixed(4));
+  if (heuristicProxy) {
+    // 70% deterministic structural gate + 30% local heuristic proxy
+    finalQualityScore = parseFloat((0.7 * deterministic.score + 0.3 * heuristicProxy.score).toFixed(4));
   }
 
   const passedQualityFloor = finalQualityScore >= qualityFloor && deterministic.criticalInformationLoss === 0;
@@ -121,8 +125,8 @@ export async function evaluateQuality(options: EvaluateQualityOptions): Promise<
     tier: options.tier,
     evaluationMethod,
     deterministic,
-    llmJudge,
-    evaluationCostUsd: parseFloat(evaluationCostUsd.toFixed(6)),
+    heuristicProxy,
+    evaluationCostUsd,
     finalQualityScore,
     passedQualityFloor,
     qualityFloor,
@@ -130,7 +134,7 @@ export async function evaluateQuality(options: EvaluateQualityOptions): Promise<
   };
 }
 
-function computeBm25Overlap(original: string, compressed: string): number {
+function computeKeywordOverlap(original: string, compressed: string): number {
   if (!original || !compressed) return 0;
   const origWords = new Set(original.toLowerCase().match(/\w+/g) || []);
   const compWords = new Set(compressed.toLowerCase().match(/\w+/g) || []);
@@ -143,41 +147,45 @@ function computeBm25Overlap(original: string, compressed: string): number {
   return parseFloat((intersection / origWords.size).toFixed(4));
 }
 
-function runSimulatedLlmJudge(original: string, compressed: string, query?: string): LlmJudgeResult {
-  const inputTokens = Tokenizer.countTokens(original) + Tokenizer.countTokens(compressed) + 150;
-  const outputTokens = 120;
-  // GPT-4o-mini pricing for judge: $0.15 / 1M in, $0.60 / 1M out
-  const inputCost = (inputTokens / 1_000_000) * 0.15;
-  const outputCost = (outputTokens / 1_000_000) * 0.60;
-  const evaluationCostUsd = parseFloat((inputCost + outputCost).toFixed(6));
+function runRuleBasedHeuristicProxy(
+  original: string,
+  compressed: string,
+  deterministic: DeterministicQualityResult
+): HeuristicProxyResult {
+  // Heuristic estimator only; no external tokenizer is invoked.
+  const inputTokensEstimated = Tokenizer.countTokens(original);
+  const outputTokensEstimated = Tokenizer.countTokens(compressed);
 
-  const retentionRatio = original.length > 0 ? compressed.length / original.length : 1;
-  const correctness = retentionRatio > 0.4 ? 0.95 : 0.85;
-  const completeness = retentionRatio > 0.5 ? 0.90 : 0.80;
-  const relevance = 0.95;
-  const grounding = 0.98;
-  const instructionFollowing = 0.92;
-  const nonHallucination = 0.99;
-  const answerUsefulness = 0.90;
+  const lengthRetentionRatio =
+    original.length > 0 ? parseFloat(Math.min(1, compressed.length / original.length).toFixed(4)) : 1;
+  const keywordOverlapRatio = computeKeywordOverlap(original, compressed);
+  const symbolPreservationProxy = parseFloat(
+    Math.max(0, Math.min(1, (deterministic.symbolRetention + deterministic.signaturePreservation) / 2)).toFixed(4)
+  );
 
+  // Local rule: a moderate length retention ratio plus keyword/symbol overlap.
+  // This is a structural proxy, not an answer-correctness judgment.
+  const idealLengthBandScore = 1 - Math.min(0.25, Math.max(0, 0.45 - lengthRetentionRatio));
   const score = parseFloat(
-    ((correctness + completeness + relevance + grounding + instructionFollowing + nonHallucination + answerUsefulness) / 7).toFixed(4)
+    (
+      0.45 * idealLengthBandScore +
+      0.30 * keywordOverlapRatio +
+      0.25 * symbolPreservationProxy
+    ).toFixed(4)
   );
 
   return {
-    judgeModel: 'gpt-4o-mini (evaluation mode)',
-    inputTokens,
-    outputTokens,
-    evaluationCostUsd,
+    evaluator: 'local-rule-based-length-retention-proxy-v1',
+    inputTokensEstimated,
+    outputTokensEstimated,
+    externalApiCalled: false,
+    evaluationCostUsd: 0,
     dimensions: {
-      correctness,
-      completeness,
-      relevance,
-      grounding,
-      instructionFollowing,
-      nonHallucination,
-      answerUsefulness,
-      reasoning: 'Evaluation judge assessed structural consistency, grounding in source text, and answer utility.',
+      lengthRetentionRatio,
+      keywordOverlapRatio,
+      symbolPreservationProxy,
+      reasoning:
+        'Local rule-based proxy scored length retention, keyword overlap, and structural symbol preservation. No LLM or external API was used.',
     },
     score,
   };
