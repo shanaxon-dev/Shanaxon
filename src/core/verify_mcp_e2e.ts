@@ -21,6 +21,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { Tokenizer } from './tokenizer';
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 const SERVER_ENTRY = path.resolve(REPO_ROOT, 'dist', 'index.js');
@@ -378,7 +379,8 @@ async function main(): Promise<void> {
     );
 
     // 5. maxTokenBudget escalation from explicit normal -> medium, preserving marker and budget
-    const maxBudget = mediumReceipt ? mediumReceipt.compressedTokens + 40 : 400;
+    // Leave room for the full response footer so the normal-budget path keeps the receipt.
+    const maxBudget = mediumReceipt ? mediumReceipt.compressedTokens + 220 : 600;
     const readBudget = await callTool(client, 'read_optimized_file', {
       filePath: 'src/calculator.ts',
       compressionTier: 'normal',
@@ -386,17 +388,19 @@ async function main(): Promise<void> {
     });
     const budgetReceipt = parseReceiptFooter(readBudget.text);
     const budgetHashes = extractMarkerHashes(readBudget.text);
+    const budgetResponseTokens = Tokenizer.countTokens(readBudget.text);
     check(
-      'read_optimized_file maxTokenBudget escalates tier, keeps marker, and fits budget',
+      'read_optimized_file maxTokenBudget escalates tier, keeps marker, and full response fits budget',
       !readBudget.isError &&
         !!budgetReceipt &&
         budgetReceipt.compressedTokens <= maxBudget &&
         budgetReceipt.budgetLimit === maxBudget &&
-        budgetReceipt.budgetUsed === budgetReceipt.compressedTokens &&
+        budgetReceipt.budgetUsed === budgetResponseTokens &&
+        budgetResponseTokens <= maxBudget &&
         budgetHashes.length === 1 &&
         budgetReceipt.rawTokens > budgetReceipt.compressedTokens,
       budgetReceipt
-        ? `budget=${budgetReceipt.budgetUsed}/${budgetReceipt.budgetLimit}, markers=${budgetHashes.length}, tokens=${budgetReceipt.rawTokens}→${budgetReceipt.compressedTokens}`
+        ? `response=${budgetResponseTokens}/${maxBudget}, content=${budgetReceipt.compressedTokens}, budgetUsed=${budgetReceipt.budgetUsed}, markers=${budgetHashes.length}`
         : readBudget.text.slice(-240)
     );
     if (budgetHashes[0]) {
@@ -409,6 +413,31 @@ async function main(): Promise<void> {
     } else {
       check('budget-escalated output round-trips through retrieve_original', false, 'no marker hash in budget output');
     }
+
+    // 5b. Very tight read budget: response must still respect total token cap
+    const tinyReadBudget = 64;
+    const tinyReadRes = await callTool(client, 'read_optimized_file', {
+      filePath: 'src/calculator.ts',
+      compressionTier: 'aggressive',
+      maxTokenBudget: tinyReadBudget
+    });
+    const tinyReadTokens = Tokenizer.countTokens(tinyReadRes.text);
+    check(
+      'read_optimized_file enforces hard maxTokenBudget for very tight ceilings',
+      !tinyReadRes.isError && tinyReadTokens <= tinyReadBudget,
+      `response=${tinyReadTokens}/${tinyReadBudget}`
+    );
+
+    // 5c. Invalid budget is rejected instead of silently ignored
+    const invalidBudgetRes = await callTool(client, 'read_optimized_file', {
+      filePath: 'src/calculator.ts',
+      maxTokenBudget: 0
+    });
+    check(
+      'read_optimized_file rejects invalid maxTokenBudget',
+      invalidBudgetRes.isError && /maxTokenBudget/i.test(invalidBudgetRes.text),
+      invalidBudgetRes.text.slice(0, 120)
+    );
 
     // 6. fetch_optimized_repository_map (no budget) -> markers + receipt
     const mapScenario = await callTool(client, 'fetch_optimized_repository_map', {
@@ -452,26 +481,74 @@ async function main(): Promise<void> {
       maxTokenBudget: mapBudget
     });
     const mapBudgetReceipt = parseReceiptFooter(mapBudgetRes.text);
+    const mapBudgetResponseTokens = Tokenizer.countTokens(mapBudgetRes.text);
     check(
       'fetch_optimized_repository_map respects maxTokenBudget end-to-end',
       !mapBudgetRes.isError &&
-        !!mapBudgetReceipt &&
-        mapBudgetReceipt.compressedTokens <= mapBudget &&
-        mapBudgetReceipt.budgetLimit === mapBudget &&
+        mapBudgetResponseTokens <= mapBudget &&
         mapBudgetRes.text.includes(`Max Token Budget: ${mapBudget}`) &&
-        (mapBudgetReceipt.omitted >= 1 || mapBudgetReceipt.compressedTokens <= mapBudget),
+        (!mapBudgetReceipt ||
+          (mapBudgetReceipt.budgetLimit === mapBudget &&
+            mapBudgetReceipt.budgetUsed === mapBudgetResponseTokens &&
+            mapBudgetReceipt.compressedTokens <= mapBudget)),
       mapBudgetReceipt
-        ? `tokens=${mapBudgetReceipt.compressedTokens}/${mapBudget}, included=${mapBudgetReceipt.included}, omitted=${mapBudgetReceipt.omitted}`
-        : mapBudgetRes.text.slice(-240)
+        ? `response=${mapBudgetResponseTokens}/${mapBudget}, content=${mapBudgetReceipt.compressedTokens}, included=${mapBudgetReceipt.included}, omitted=${mapBudgetReceipt.omitted}`
+        : `response=${mapBudgetResponseTokens}/${mapBudget}, receipt footer omitted for tight budget`
     );
+    const countCompressedBlocks = (text: string): number =>
+      (text.match(/\(Allocated Tier: (?:medium|aggressive)\)/g) || []).length;
     const mapBudgetMarkers = extractMarkerHashes(mapBudgetRes.text);
     check(
-      'budget-trimmed repository map keeps markers on remaining compressed files',
-      mapBudgetReceipt
-        ? mapBudgetReceipt.markers === mapBudgetMarkers.length &&
-            (mapBudgetReceipt.included === 0 || mapBudgetMarkers.length === mapBudgetReceipt.included || mapBudgetMarkers.length >= 1)
-        : false,
-      `markers=${mapBudgetMarkers.length}`
+      'budget-trimmed repository map keeps markers aligned with compressed blocks',
+      mapBudgetMarkers.length === countCompressedBlocks(mapBudgetRes.text) &&
+        (mapBudgetReceipt
+          ? mapBudgetReceipt.markers === mapBudgetMarkers.length
+          : mapBudgetRes.text.includes(`Max Token Budget: ${mapBudget}`)),
+      `markers=${mapBudgetMarkers.length}, compressedBlocks=${countCompressedBlocks(mapBudgetRes.text)}`
+    );
+
+    // Near the untrimmed budget a compressed file should survive trimming and
+    // retain its retrieve marker.
+    const markerBudget = mapCompressed + 40;
+    const markerBudgetRes = await callTool(client, 'fetch_optimized_repository_map', {
+      directoryPath: 'src',
+      level: 'medium',
+      maxTokenBudget: markerBudget
+    });
+    const markerBudgetTokens = Tokenizer.countTokens(markerBudgetRes.text);
+    const markerBudgetHashes = extractMarkerHashes(markerBudgetRes.text);
+    check(
+      'marker-preserving map trim keeps a compressed file and its retrieve marker',
+      !markerBudgetRes.isError &&
+        markerBudgetTokens <= markerBudget &&
+        markerBudgetHashes.length >= 1 &&
+        markerBudgetHashes.length === countCompressedBlocks(markerBudgetRes.text),
+      `response=${markerBudgetTokens}/${markerBudget}, markers=${markerBudgetHashes.length}, compressedBlocks=${countCompressedBlocks(markerBudgetRes.text)}`
+    );
+    if (markerBudgetHashes[0]) {
+      const restoredMarkerBudget = await callTool(client, 'retrieve_original', { hash: markerBudgetHashes[0] });
+      check(
+        'marker-preserving map trim round-trips through retrieve_original',
+        !restoredMarkerBudget.isError &&
+          (restoredMarkerBudget.text.endsWith(SAMPLE_CALCULATOR) ||
+            restoredMarkerBudget.text.endsWith(SAMPLE_HELPER)),
+        ''
+      );
+    } else {
+      check('marker-preserving map trim round-trips through retrieve_original', false, 'no marker hash');
+    }
+
+    const tinyMapBudget = 40;
+    const tinyMapRes = await callTool(client, 'fetch_optimized_repository_map', {
+      directoryPath: 'src',
+      level: 'medium',
+      maxTokenBudget: tinyMapBudget
+    });
+    const tinyMapTokens = Tokenizer.countTokens(tinyMapRes.text);
+    check(
+      'fetch_optimized_repository_map enforces hard maxTokenBudget for very tight ceilings',
+      !tinyMapRes.isError && tinyMapTokens <= tinyMapBudget,
+      `response=${tinyMapTokens}/${tinyMapBudget}`
     );
 
     // 8. compress_output (SmartCrusher)

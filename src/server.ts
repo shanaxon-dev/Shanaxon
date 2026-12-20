@@ -35,7 +35,11 @@ import { SmartCrusher } from './core/smartCrusher';
 import { CacheAligner } from './core/cacheAligner';
 import { getTersePrompt } from './core/terseMode';
 import { SchemaCompressor } from './core/schemaCompressor';
-import { ContextReceiptGenerator } from './core/contextReceipt';
+import { ContextReceiptGenerator, FileReceiptEntry } from './core/contextReceipt';
+import {
+  resolveMaxTokenBudget,
+  renderReceiptedResponse,
+} from './core/responseBudget';
 
 // Shanaxon v6.1 Context Intelligence & Capability Equalization Extensions
 import { classifyTask } from './intelligence/taskUnderstanding';
@@ -222,7 +226,7 @@ export class McpCompressionServer {
                 },
                 maxTokenBudget: {
                   type: 'number',
-                  description: 'Optional maximum token budget. Tiers will be dynamically escalated to fit this budget.',
+                  description: 'Optional hard maximum token budget for the complete emitted response (minimum 4; measured by the local heuristic tokenizer). Tiers escalate and low-importance files are omitted as needed.',
                 },
                 semanticQuery: {
                   type: 'string',
@@ -254,7 +258,7 @@ export class McpCompressionServer {
                 },
                 maxTokenBudget: {
                   type: 'number',
-                  description: 'Optional maximum token budget. Tiers will be dynamically escalated to fit this budget.',
+                  description: 'Optional hard maximum token budget for the complete emitted response (minimum 4; measured by the local heuristic tokenizer). Tiers escalate and content may be omitted as needed.',
                 },
               },
               required: ['filePath'],
@@ -610,7 +614,14 @@ export class McpCompressionServer {
         if (name === 'fetch_optimized_repository_map') {
           const rawDirPath = String(args?.directoryPath);
           const level = (args?.level as 'normal' | 'medium' | 'aggressive') || config.defaultTier;
-          const maxBudget = args?.maxTokenBudget ? Number(args.maxTokenBudget) : config.maxTokenBudget;
+          const budgetResolution = resolveMaxTokenBudget(args, config.maxTokenBudget);
+          if (budgetResolution.error) {
+            return {
+              content: [{ type: 'text', text: budgetResolution.error }],
+              isError: true,
+            };
+          }
+          const maxBudget = budgetResolution.value;
           const semanticQuery = args?.semanticQuery ? String(args.semanticQuery) : undefined;
           const activePrompt = args?.activePrompt ? String(args.activePrompt) : undefined;
 
@@ -634,7 +645,14 @@ export class McpCompressionServer {
           const rawPath = String(args?.filePath);
           const hasExplicitTier = hasExplicitArg(args, 'compressionTier');
           const tier = (args?.compressionTier as 'normal' | 'medium' | 'aggressive') || config.defaultTier;
-          const maxBudget = args?.maxTokenBudget ? Number(args.maxTokenBudget) : config.maxTokenBudget;
+          const budgetResolution = resolveMaxTokenBudget(args, config.maxTokenBudget);
+          if (budgetResolution.error) {
+            return {
+              content: [{ type: 'text', text: budgetResolution.error }],
+              isError: true,
+            };
+          }
+          const maxBudget = budgetResolution.value;
 
           const { normalizedPath: normalizedFilePath } = await this.resolveAuthorizedPath(rawPath, false);
 
@@ -667,10 +685,17 @@ export class McpCompressionServer {
           let qualityPassed = true;
           let qualityScore = 1.0;
           let qualityWarnings: string[] = [];
-          // Reserve retrieve-marker token overhead up front so a hard maxTokenBudget
-          // is respected even after the CCR marker is appended to compressed output.
-          const markerReserveTokens = maxBudget ? this.retrieveCache.markerOverheadTokens(normalizedFilePath) : 0;
-          const contentBudget = maxBudget ? Math.max(1, maxBudget - markerReserveTokens) : undefined;
+          // Reserve retrieve-marker overhead up front so content selection
+          // respects the cap including the CCR marker. The receipt footer is
+          // best-effort: the final response pass drops it before omitting files
+          // so tight budgets preserve file context whenever possible.
+          const includeFooterByDefault = true;
+          const markerReserveTokens =
+            maxBudget !== undefined ? this.retrieveCache.markerOverheadTokens(normalizedFilePath) : 0;
+          const contentBudget =
+            maxBudget !== undefined
+              ? Math.max(1, maxBudget - markerReserveTokens)
+              : undefined;
 
           // Check AstCache for all 3 tiers; measure compression wall-clock time only on cache misses
           let cachedNormal = await this.cache.get(normalizedFilePath, 'normal', fileCode);
@@ -696,6 +721,8 @@ export class McpCompressionServer {
               fileCode
             );
           }
+
+          let pendingOptimizationReceipt: OptimizationReceipt | null = null;
 
           if (config.economics?.enabled !== false) {
             const candidateOutputs: Partial<Record<OptimizableTier, string>> =
@@ -725,7 +752,7 @@ export class McpCompressionServer {
             qualityScore = decisionResult.qualityScore;
             qualityWarnings = decisionResult.warnings;
 
-            if (contentBudget && estimateTokens(compressedContent, normalizedFilePath) > contentBudget) {
+            if (contentBudget !== undefined && estimateTokens(compressedContent, normalizedFilePath) > contentBudget) {
               const { results } = await enforceBudget(
                 [{ filePath: normalizedFilePath, code: fileCode }],
                 this.engine,
@@ -784,7 +811,7 @@ export class McpCompressionServer {
             decisionResult.receipt.qualityScore = qualityScore;
             decisionResult.receipt.warnings = Array.from(new Set([...decisionResult.receipt.warnings, ...qualityWarnings]));
 
-            this.persistReceiptAsync(decisionResult.receipt);
+            pendingOptimizationReceipt = decisionResult.receipt;
           } else {
             if (config.enableUsageLearning && !hasExplicitTier) {
               activeTier = getAutoTunedTier(normalizedFilePath, this.usageTracker, tier);
@@ -819,7 +846,7 @@ export class McpCompressionServer {
               }
             }
 
-            if (contentBudget && estimateTokens(compressedContent, normalizedFilePath) > contentBudget) {
+            if (contentBudget !== undefined && estimateTokens(compressedContent, normalizedFilePath) > contentBudget) {
               const { results } = await enforceBudget(
                 [{ filePath: normalizedFilePath, code: fileCode }],
                 this.engine,
@@ -866,7 +893,133 @@ export class McpCompressionServer {
               executionTimeMs: Math.round(optimizerDurationMs),
               warnings: qualityWarnings
             });
-            this.persistReceiptAsync(optReceipt);
+            pendingOptimizationReceipt = optReceipt;
+          }
+
+          // Final response-level budget pass: reserve headers, markers, and the
+          // receipt footer, and guarantee the full emitted text respects the cap.
+          const rawTokensForReceipt = estimateTokens(fileCode, normalizedFilePath);
+          const relativeFilePath = path.relative(activeWorkspaceRoot, normalizedFilePath) || path.basename(normalizedFilePath);
+          let finalContent = compressedContent;
+          let finalTier = activeTier;
+          let includeFooter = includeFooterByDefault;
+
+          const buildReceiptFiles = (
+            content: string,
+            contentTier: typeof finalTier
+          ): { included: FileReceiptEntry[]; omitted: string[] } => {
+            if (contentTier === 'omitted') {
+              return { included: [], omitted: [normalizedFilePath] };
+            }
+            const compTokenCount = estimateTokens(content, normalizedFilePath);
+            return {
+              included: [
+                {
+                  filePath: normalizedFilePath,
+                  tier: contentTier,
+                  rawTokens: rawTokensForReceipt,
+                  compressedTokens: compTokenCount,
+                  savingsPct:
+                    rawTokensForReceipt > 0
+                      ? parseFloat((((rawTokensForReceipt - compTokenCount) / rawTokensForReceipt) * 100).toFixed(2))
+                      : 0,
+                  hasRetrieveMarker: content.includes('[shanaxon:retrieve'),
+                },
+              ],
+              omitted: [],
+            };
+          };
+
+          const initialReceiptFiles = buildReceiptFiles(finalContent, finalTier);
+          const contextReceipt = this.receiptGenerator.generate(
+            'read_optimized_file',
+            initialReceiptFiles.included,
+            initialReceiptFiles.omitted,
+            maxBudget ?? null
+          );
+
+          let renderedResponse = renderReceiptedResponse(
+            finalContent,
+            contextReceipt,
+            this.receiptGenerator,
+            maxBudget,
+            includeFooter
+          );
+
+          const syncContextReceipt = () => {
+            const files = buildReceiptFiles(finalContent, finalTier);
+            contextReceipt.filesIncluded = files.included;
+            contextReceipt.filesOmitted = files.omitted;
+            contextReceipt.totalRawTokens = files.included.reduce((sum, f) => sum + f.rawTokens, 0);
+            contextReceipt.totalCompressedTokens = files.included.reduce((sum, f) => sum + f.compressedTokens, 0);
+            contextReceipt.totalSavingsPct =
+              contextReceipt.totalRawTokens > 0
+                ? parseFloat(
+                    (
+                      ((contextReceipt.totalRawTokens - contextReceipt.totalCompressedTokens) /
+                        contextReceipt.totalRawTokens) *
+                      100
+                    ).toFixed(2)
+                  )
+                : 0;
+          };
+
+          if (maxBudget !== undefined && renderedResponse.totalTokens > maxBudget) {
+            if (renderedResponse.footerIncluded) {
+              includeFooter = false;
+              renderedResponse = renderReceiptedResponse(
+                finalContent,
+                contextReceipt,
+                this.receiptGenerator,
+                maxBudget,
+                false
+              );
+            }
+
+            if (renderedResponse.totalTokens > maxBudget) {
+              const omittedNotice = `[File "${relativeFilePath}" omitted to stay within token budget]`;
+              finalTier = 'omitted';
+              if (estimateTokens(omittedNotice) <= maxBudget) {
+                finalContent = omittedNotice;
+              } else if (estimateTokens('[omitted]') <= maxBudget) {
+                finalContent = '[omitted]';
+              } else {
+                finalContent = '';
+              }
+              syncContextReceipt();
+              renderedResponse = renderReceiptedResponse(
+                finalContent,
+                contextReceipt,
+                this.receiptGenerator,
+                maxBudget,
+                false
+              );
+            }
+          }
+
+          compressedContent = finalContent;
+          activeTier = finalTier;
+
+          const finalRawTokens = estimateTokens(fileCode, normalizedFilePath);
+          const finalCompTokens = estimateTokens(compressedContent, normalizedFilePath);
+          if (pendingOptimizationReceipt) {
+            pendingOptimizationReceipt.originalTokenEstimate = finalRawTokens;
+            pendingOptimizationReceipt.finalTokenEstimate = finalCompTokens;
+            pendingOptimizationReceipt.compressionRatio =
+              finalCompTokens > 0 ? parseFloat((finalRawTokens / finalCompTokens).toFixed(2)) : 1.0;
+            pendingOptimizationReceipt.savingsPct =
+              finalRawTokens > 0
+                ? parseFloat((((finalRawTokens - finalCompTokens) / finalRawTokens) * 100).toFixed(2))
+                : 0;
+            if (activeTier === 'omitted') {
+              pendingOptimizationReceipt.itemsIncluded = 0;
+              pendingOptimizationReceipt.itemsSummarized = 0;
+              pendingOptimizationReceipt.itemsOmitted = 1;
+              pendingOptimizationReceipt.warnings = Array.from(
+                new Set([...pendingOptimizationReceipt.warnings, 'Response omitted or reduced to satisfy maxTokenBudget.'])
+              );
+            }
+            this.persistReceiptAsync(pendingOptimizationReceipt);
           }
 
           await this.cache.flushToDisk();
@@ -875,29 +1028,8 @@ export class McpCompressionServer {
             .logMetrics(normalizedFilePath, fileCode, compressedContent, activeTier, Math.round(optimizerDurationMs), config.telemetryRotationLimit)
             .catch(() => {});
 
-          const rawTokens = estimateTokens(fileCode, normalizedFilePath);
-          const compTokens = estimateTokens(compressedContent, normalizedFilePath);
-
-          const receipt = this.receiptGenerator.generate(
-            'read_optimized_file',
-            [
-              {
-                filePath: normalizedFilePath,
-                tier: activeTier,
-                rawTokens,
-                compressedTokens: compTokens,
-                savingsPct: rawTokens > 0 ? parseFloat((((rawTokens - compTokens) / rawTokens) * 100).toFixed(2)) : 0,
-                hasRetrieveMarker: compressedContent.includes('[shanaxon:retrieve'),
-              },
-            ],
-            [],
-            maxBudget || null
-          );
-
-          const footer = this.receiptGenerator.formatAsFooter(receipt);
-
           return {
-            content: [{ type: 'text', text: `${compressedContent}${footer}` }],
+            content: [{ type: 'text', text: renderedResponse.text }],
           };
         }
 
@@ -1300,6 +1432,11 @@ export class McpCompressionServer {
     activePrompt?: string
   ): Promise<string> {
     const config = getConfig();
+    const includeFooterByDefault = true;
+    // Conservative reserve for the map header and framing lines before
+    // allocating a content budget to files. The receipt footer is best-effort
+    // and the final response fit pass drops it before omitting files.
+    const mapWrapperReserveTokens = maxTokenBudget !== undefined ? 48 : 0;
     const indexer = new WorkspaceIndexer(activeWorkspaceRoot);
     const matchedFiles = await indexer.indexWorkspace(dirPath);
 
@@ -1420,7 +1557,10 @@ export class McpCompressionServer {
       });
     }
 
-    const remainingBudget = maxTokenBudget ? Math.max(0, maxTokenBudget - pinnedTokensTotal) : undefined;
+    const remainingBudget =
+      maxTokenBudget !== undefined
+        ? Math.max(0, maxTokenBudget - pinnedTokensTotal - mapWrapperReserveTokens)
+        : undefined;
 
     if (remainingBudget !== undefined) {
       const initialTiers = new Map<string, CompressionTier>();
@@ -1617,8 +1757,12 @@ export class McpCompressionServer {
       });
 
       if (econDecision.decision !== 'OPTIMIZE') {
-        // FALLBACK_BASELINE: serve uncompressed baseline map unless explicit maxTokenBudget requires budget-enforced safety
-        if (!maxTokenBudget || estimateTokens(baselineMapText) <= maxTokenBudget) {
+        // FALLBACK_BASELINE: serve uncompressed baseline map only when it can
+        // fit the hard response budget; otherwise retain the budget-enforced
+        // compressed results.
+        const baselineFits =
+          maxTokenBudget === undefined || estimateTokens(baselineMapText) <= maxTokenBudget;
+        if (baselineFits) {
           effectiveResults = baselineEntries;
         }
       }
@@ -1644,11 +1788,79 @@ export class McpCompressionServer {
         .filter((r) => r.tier !== 'omitted')
         .reduce((sum, r) => sum + estimateTokens(r.content, r.filePath), 0);
 
-    // Hard-budget guarantee after marker injection: omit lowest-importance files
-    // (ties: largest token consumers first) until the emitted token total fits.
-    if (maxTokenBudget) {
-      let total = computeIncludedTokens();
-      if (total > maxTokenBudget) {
+    const buildReceiptEntries = (): { included: FileReceiptEntry[]; omitted: string[] } => ({
+      included: effectiveResults
+        .filter((r) => r.tier !== 'omitted')
+        .map((r) => {
+          const rawCode = fileInputs.find((f) => f.filePath === r.filePath)?.code || '';
+          const rawTok = estimateTokens(rawCode, r.filePath);
+          const compTok = estimateTokens(r.content, r.filePath);
+          return {
+            filePath: r.filePath,
+            tier: r.tier,
+            rawTokens: rawTok,
+            compressedTokens: compTok,
+            savingsPct: rawTok > 0 ? parseFloat((((rawTok - compTok) / rawTok) * 100).toFixed(2)) : 0,
+            hasRetrieveMarker: r.content.includes('[shanaxon:retrieve'),
+          };
+        }),
+      omitted: effectiveResults.filter((r) => r.tier === 'omitted').map((r) => r.filePath),
+    });
+
+    const initialReceiptEntries = buildReceiptEntries();
+    const receipt = this.receiptGenerator.generate(
+      'fetch_optimized_repository_map',
+      initialReceiptEntries.included,
+      initialReceiptEntries.omitted,
+      maxTokenBudget ?? null
+    );
+
+    const syncMapContextReceipt = () => {
+      const entries = buildReceiptEntries();
+      receipt.filesIncluded = entries.included;
+      receipt.filesOmitted = entries.omitted;
+      receipt.totalRawTokens = entries.included.reduce((sum, f) => sum + f.rawTokens, 0);
+      receipt.totalCompressedTokens = entries.included.reduce((sum, f) => sum + f.compressedTokens, 0);
+      receipt.totalSavingsPct =
+        receipt.totalRawTokens > 0
+          ? parseFloat(
+              (
+                ((receipt.totalRawTokens - receipt.totalCompressedTokens) / receipt.totalRawTokens) *
+                100
+              ).toFixed(2)
+            )
+          : 0;
+    };
+
+    // Build the complete response (map body + footer) and enforce maxTokenBudget
+    // against the emitted response tokens, including headers, blocks, markers,
+    // omitted placeholders, and the receipt footer.
+    let includeMapFooter = includeFooterByDefault;
+    let formattedMapBody = formatMapBody(effectiveResults);
+    let renderedResponse = renderReceiptedResponse(
+      formattedMapBody,
+      receipt,
+      this.receiptGenerator,
+      maxTokenBudget,
+      includeMapFooter
+    );
+
+    if (maxTokenBudget !== undefined && renderedResponse.totalTokens > maxTokenBudget) {
+      // Prefer preserving file context over the receipt footer when the ceiling is tight.
+      if (renderedResponse.footerIncluded) {
+        includeMapFooter = false;
+        renderedResponse = renderReceiptedResponse(
+          formattedMapBody,
+          receipt,
+          this.receiptGenerator,
+          maxTokenBudget,
+          false
+        );
+      }
+
+      // Hard-budget guarantee after marker injection: omit lowest-importance files
+      // (ties: largest token consumers first) until the emitted response fits.
+      while (renderedResponse.totalTokens > maxTokenBudget) {
         const dropCandidates = effectiveResults
           .filter((r) => r.tier !== 'omitted')
           .sort((a, b) => {
@@ -1657,15 +1869,44 @@ export class McpCompressionServer {
             if (impA !== impB) return impA - impB;
             return estimateTokens(b.content, b.filePath) - estimateTokens(a.content, a.filePath);
           });
-        for (const candidate of dropCandidates) {
-          if (total <= maxTokenBudget) break;
-          const target = effectiveResults.find((r) => r.filePath === candidate.filePath);
-          if (!target) continue;
-          total -= estimateTokens(target.content, target.filePath);
-          target.content = `[File "${target.filePath}" omitted to stay within token budget]`;
-          target.tier = 'omitted';
-          total += estimateTokens(target.content, target.filePath);
+        const dropCandidate = dropCandidates[0];
+        if (!dropCandidate) break;
+        const target = effectiveResults.find((r) => r.filePath === dropCandidate.filePath);
+        if (!target) break;
+        const relTarget = path.relative(activeWorkspaceRoot, target.filePath) || path.basename(target.filePath);
+        target.content = `[File "${relTarget}" omitted to stay within token budget]`;
+        target.tier = 'omitted';
+        syncMapContextReceipt();
+        formattedMapBody = formatMapBody(effectiveResults);
+        renderedResponse = renderReceiptedResponse(
+          formattedMapBody,
+          receipt,
+          this.receiptGenerator,
+          maxTokenBudget,
+          false
+        );
+      }
+
+      // Last-resort minimal response when even framing/omitted placeholders
+      // cannot fit the ceiling.
+      if (renderedResponse.totalTokens > maxTokenBudget) {
+        for (const res of effectiveResults) {
+          res.tier = 'omitted';
+          res.content = '[omitted]';
         }
+        receipt.filesIncluded = [];
+        receipt.filesOmitted = effectiveResults.map((r) => r.filePath);
+        receipt.totalRawTokens = 0;
+        receipt.totalCompressedTokens = 0;
+        receipt.totalSavingsPct = 0;
+        const minimumBody = estimateTokens('[omitted]') <= maxTokenBudget ? '[omitted]' : '';
+        renderedResponse = renderReceiptedResponse(
+          minimumBody,
+          receipt,
+          this.receiptGenerator,
+          maxTokenBudget,
+          false
+        );
       }
     }
 
@@ -1688,6 +1929,11 @@ export class McpCompressionServer {
       pendingEconReceipt.itemsIncluded = includedCount;
       pendingEconReceipt.itemsSummarized = summarizedCount;
       pendingEconReceipt.itemsOmitted = omittedCount;
+      if (omittedCount > 0 && maxTokenBudget !== undefined) {
+        pendingEconReceipt.warnings = Array.from(
+          new Set([...pendingEconReceipt.warnings, 'One or more files were omitted or footer was dropped to satisfy maxTokenBudget.'])
+        );
+      }
       this.persistReceiptAsync(pendingEconReceipt);
     } else {
       const optReceipt = createOptimizationReceipt({
@@ -1724,32 +1970,7 @@ export class McpCompressionServer {
       }
     }
 
-    // Generate Context Receipt
-    const receipt = this.receiptGenerator.generate(
-      'fetch_optimized_repository_map',
-      effectiveResults
-        .filter((r) => r.tier !== 'omitted')
-        .map((r) => {
-          const rawCode = fileInputs.find((f) => f.filePath === r.filePath)?.code || '';
-          const rawTok = estimateTokens(rawCode, r.filePath);
-          const compTok = estimateTokens(r.content, r.filePath);
-          return {
-            filePath: r.filePath,
-            tier: r.tier,
-            rawTokens: rawTok,
-            compressedTokens: compTok,
-            savingsPct: rawTok > 0 ? parseFloat((((rawTok - compTok) / rawTok) * 100).toFixed(2)) : 0,
-            hasRetrieveMarker: r.content.includes('[shanaxon:retrieve'),
-          };
-        }),
-      effectiveResults.filter((r) => r.tier === 'omitted').map((r) => r.filePath),
-      maxTokenBudget || null
-    );
-
-    const formattedMapBody = formatMapBody(effectiveResults);
-    const footer = this.receiptGenerator.formatAsFooter(receipt);
-
-    return `${formattedMapBody}${footer}`;
+    return renderedResponse.text;
   }
 }
 

@@ -31,7 +31,7 @@ If you keep hitting plan limits, rate limits, or context-window ceilings:
 * **Safe `normal` tier**: strips license headers, non-essential comments, blank lines, and trailing whitespace while preserving code, doc comments, configured patterns (`TODO`, `FIXME`, etc.), and safety comments (`IMPORTANT`, `CRITICAL`, `DO NOT`, `MUST`, `WARNING`, `SECURITY`). Savings are file-dependent and usually modest on code-heavy files.
 * **`medium` tier**: additionally elides control-flow (`if`/`for`/`while`/`try`/`switch`) block bodies while keeping function signatures, types, imports, and top-level statements. Savings vary widely by file; for example, the included MCP E2E sample reduces from ~856 to ~618 estimated tokens (~28%) and remains syntactically parseable. Measure on your own files with `npm run benchmark`.
 * **Reversible by design**: medium/aggressive outputs include a `[shanaxon:retrieve hash=...]` marker so the agent can call `retrieve_original` at any time to fetch the exact uncompressed source.
-* **Hard budgets**: pass `maxTokenBudget` (or set `SHANAXON_MAX_BUDGET`) to automatically escalate tiers and stay inside the budget.
+* **Hard budgets**: pass `maxTokenBudget` (or set `SHANAXON_MAX_BUDGET`) to automatically escalate tiers and keep the complete emitted response within the cap. The cap is measured with the same local heuristic tokenizer and includes headers, framing, retrieve markers, omitted placeholders, and the receipt footer when it fits. Under very tight budgets the receipt footer is dropped before files are omitted or reduced to a minimal placeholder. Explicit invalid or too-small budgets (minimum `4` tokens) return an error instead of being ignored.
 * **Unknown models still work**: if your model/plan is not in the pricing registry, Shanaxon falls back to token-savings economics instead of refusing to optimize.
 * **Quality gate**: every optimization is scored on API-surface retention, full identifier retention, import/dependency retention, signature-parameter retention, and constraint comments. Unsafe elisions are rejected automatically.
 
@@ -197,7 +197,7 @@ npm run validate:real
 
 ### Validation Notes & Limitations
 
-- Token counts use Shanaxon's local char-ratio heuristic estimator, not a BPE tokenizer or provider usage headers.
+- Token counts use Shanaxon's local char-ratio heuristic estimator, not a BPE tokenizer or provider usage headers. `maxTokenBudget` is enforced against that same estimator for the full emitted response, so real provider token counts may differ.
 - The offline validation corpus consists of local workspace snapshots and self-contained synthetic fixtures; no upstream repositories are cloned or pinned.
 - Quality checks are deterministic AST/structural gates plus an optional local rule-based proxy; no external LLM judge is called and evaluation API cost is $0.
 - Cost figures are local pricing-table estimates including a configurable optimizer overhead rate, not provider invoices.

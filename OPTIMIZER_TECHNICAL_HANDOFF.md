@@ -148,10 +148,12 @@ No cloud API keys are needed for core operation.
 - Tiers: `normal` (safe comment/whitespace cleanup), `medium` (control-flow body elision), `aggressive` (stronger structural reduction). The quality gate can reject unsafe output.
 - `read_optimized_file` and `fetch_optimized_repository_map`:
   - evaluate tiers and candidates;
-  - enforce `maxTokenBudget` including reserved retrieve-marker overhead;
+  - resolve `maxTokenBudget` via `resolveMaxTokenBudget` (explicit invalid or `< 4` budgets return an MCP error);
+  - enforce `maxTokenBudget` including reserved retrieve-marker overhead, then fit the complete emitted response (headers, framing, markers, omitted placeholders, receipt footer) via `renderReceiptedResponse`;
+  - drop the receipt footer before omitting lowest-importance files when tight budgets require a choice; last resort is a minimal `[omitted]` placeholder or empty string;
   - inject `[shanaxon:retrieve hash=<hash>]` markers only after final selection;
   - flush `.shanaxon/retrieve_cache.json` before returning;
-  - recompute token counts/quality/receipts after marker injection.
+  - recompute token counts/quality/receipts after marker injection and final response fitting; when a receipt footer is emitted, `Budget Utilization` reflects full response tokens.
 - `retrieve_original` returns the exact original source for a marker hash, including across sessions.
 - Retrieve markers look like: `/* [shanaxon:retrieve hash=abcd1234] ... */`.
 

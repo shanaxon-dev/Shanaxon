@@ -131,7 +131,7 @@ Installation does not require native C++/Python builds; Tree-Sitter grammars run
 21. `run_benchmark`
 22. `get_optimization_receipt`
 
-`read_optimized_file` and `fetch_optimized_repository_map` enforce hard `maxTokenBudget` limits while reserving room for CCR marker overhead. Retrieve markers are injected only after final tier/budget selection.
+`read_optimized_file` and `fetch_optimized_repository_map` enforce hard `maxTokenBudget` limits against the complete emitted response (using the local heuristic estimator): headers, framing, retrieve markers, omitted placeholders, and receipt footer. Retrieve markers are injected only after final tier/budget selection. When a tight budget cannot fit everything, the receipt footer is dropped before files are omitted; a last-resort `[omitted]` placeholder (or empty string below that) guarantees the cap. `resolveMaxTokenBudget` rejects explicit non-positive or sub-minimum (`< 4` tokens) budgets with an MCP error. The final response sample shows the cap including the receipt footer when present.
 
 ---
 
@@ -145,9 +145,10 @@ Input source
    ├─ apply compression transformations
    ├─ run deterministic quality gate
    ├─ evaluate preflight / Pareto / economic gate
-   ├─ enforce token budget (reserve marker overhead)
+   ├─ enforce token budget including marker overhead
    ├─ persist original text in retrieve cache
-   └─ append [shanaxon:retrieve hash=<sha256-prefix>] marker
+   ├─ append [shanaxon:retrieve hash=<sha256-prefix>] marker
+   └─ fit complete response within maxTokenBudget (drop footer, then omit lowest-importance files)
 ```
 
 `retrieve_original` looks up a marker hash and returns the exact original text, including after a server restart because the cache is flushed to `.shanaxon/retrieve_cache.json`.

@@ -19,7 +19,7 @@ Shanaxon is a local MCP server (`stdio`) and CLI toolkit that reduces redundant 
 
 1. Compress source files and repository maps with AST-aware tiering (`normal`, `medium`, `aggressive`) and regex fallback.
 2. Keep compression reversible: compressed outputs carry `[shanaxon:retrieve hash=...]` markers; `retrieve_original` restores exact source, including across sessions.
-3. Enforce hard `maxTokenBudget` ceilings without exceeding the budget after marker injection.
+3. Enforce hard `maxTokenBudget` ceilings on the complete emitted response (headers, framing, markers, omitted placeholders, and receipt footer) after marker injection.
 4. Select context using PageRank/importance and optional semantic ranking (BM25 default; optional local ONNX if installed).
 5. Protect quality with deterministic quality gates and economic gates that can abstain (`DO NOT OPTIMIZE`) when savings are not worthwhile.
 6. Provide context-intelligence helpers: task classification, model policies, critical memory, capability equalization, failure detection, receipts, and telemetry.
@@ -54,7 +54,7 @@ Expose tools for optimized repository maps, single-file optimization, git diff c
 
 ### 4.3 Reversibility & Budgets
 - Store original content keyed by hash; inject `[shanaxon:retrieve hash=...]` only after final tier/budget selection.
-- Reserve marker overhead inside budget calculations; hard budgets must hold after markers and before response.
+- Reserve marker overhead inside budget calculations and enforce the cap on the full response using the local heuristic estimator; reject explicit invalid or sub-minimum (`< 4` tokens) budgets. Hard budgets must hold after markers are injected and the response is rendered. Under tight budgets, drop the receipt footer before omitting files.
 - Persist retrieve cache to `.shanaxon/retrieve_cache.json` for cross-session retrieval.
 
 ### 4.4 Workspace Safety
