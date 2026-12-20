@@ -16,9 +16,9 @@ By combining pure-WASM `web-tree-sitter` AST compression, PageRank dependency ce
 
 * **🌳 Multi-Tier AST Code Compression**: `normal`, `medium`, and `aggressive` AST transformations using Tree-Sitter WASM grammars for TypeScript (`.ts`, `.tsx`), JavaScript (`.js`, `.jsx`), Python (`.py`), Go (`.go`), Rust (`.rs`), Java (`.java`), and C# (`.cs`), with regex fallback.
 * **🕸️ PageRank Dependency Centrality & Blast Radius**: AST import graph analysis scores architectural interfaces (`normal` tier) vs leaf utilities (`aggressive` tier) and computes multi-hop forward/reverse impact.
-* **🔁 Reversible Compress-Cache-Retrieve (CCR)**: Compressed outputs embed `[Shanaxon:retrieve hash=...]` markers so agents can fetch exact uncompressed source on demand via `retrieve_original`.
+* **🔁 Reversible Compress-Cache-Retrieve (CCR)**: Compressed outputs embed `[shanaxon:retrieve hash=...]` markers so agents can fetch exact uncompressed source on demand via `retrieve_original`.
 * **🧠 v6.0 Context Intelligence Engine**: Deterministic task classification (`analyze_task`), model-policy tier caps (`modelPolicy`), persistent architectural memory (`store_critical_memory` / `recall_critical_memory`), prompt capability equalization (`equalize_context`), multi-signal retention `QualityGate`, and agent failure-loop detection (`detect_agent_failure`).
-* **💰 v6.1 Economic Gate & Unified FinOps**: Preflight abstention (`shouldAttemptOptimization`), Pareto tier selection (`evaluateParetoTradeoff`), and net-savings gating (`evaluateEconomicGate`) backed by a unified `ModelPricingRegistry` and language-aware `Tokenizer`.
+* **💰 v6.1 Economic Gate & Unified FinOps**: Preflight abstention (`shouldAttemptOptimization`), Pareto tier selection (`evaluateParetoTradeoff`), and net-savings gating (`evaluateEconomicGate`) backed by a unified `ModelPricingRegistry` and a language-aware heuristic token estimator (`Tokenizer`). Token counts and cost figures are local estimates, not provider-billed usage.
 * **⚡ SHA-256 Content-Hash AST Cache & Hybrid Search**: Persistent `.shanaxon/cache.json` with SHA-256 invalidation plus BM25 ranking (and optional local ONNX `Xenova/all-MiniLM-L6-v2` if `@xenova/transformers` is installed).
 * **🛡️ Workspace Containment & Secret Guardrails**: Enforces lexical + symlink `realpath` containment inside workspace roots and blocks `.env*`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `id_rsa`, `id_ed25519`, `*secret*`, and `*credential*` paths.
 
@@ -28,8 +28,8 @@ By combining pure-WASM `web-tree-sitter` AST compression, PageRank dependency ce
 
 If you keep hitting plan limits, rate limits, or context-window ceilings:
 
-* **Safe `normal` tier**: strips license headers, non-essential comments, blank lines, and trailing whitespace while preserving code, doc comments, configured patterns (`TODO`, `FIXME`, etc.), and safety comments (`IMPORTANT`, `CRITICAL`, `DO NOT`, `MUST`, `WARNING`, `SECURITY`). Typical savings: 3–10% with zero semantic change.
-* **`medium` tier**: additionally elides control-flow (`if`/`for`/`while`/`try`/`switch`) block bodies while keeping function signatures, types, imports, and top-level statements. Typical savings: 40–70% on real source files, and the output remains syntactically parseable.
+* **Safe `normal` tier**: strips license headers, non-essential comments, blank lines, and trailing whitespace while preserving code, doc comments, configured patterns (`TODO`, `FIXME`, etc.), and safety comments (`IMPORTANT`, `CRITICAL`, `DO NOT`, `MUST`, `WARNING`, `SECURITY`). Savings are file-dependent and usually modest on code-heavy files.
+* **`medium` tier**: additionally elides control-flow (`if`/`for`/`while`/`try`/`switch`) block bodies while keeping function signatures, types, imports, and top-level statements. Savings vary widely by file; for example, the included MCP E2E sample reduces from ~856 to ~618 estimated tokens (~28%) and remains syntactically parseable. Measure on your own files with `npm run benchmark`.
 * **Reversible by design**: medium/aggressive outputs include a `[shanaxon:retrieve hash=...]` marker so the agent can call `retrieve_original` at any time to fetch the exact uncompressed source.
 * **Hard budgets**: pass `maxTokenBudget` (or set `SHANAXON_MAX_BUDGET`) to automatically escalate tiers and stay inside the budget.
 * **Unknown models still work**: if your model/plan is not in the pricing registry, Shanaxon falls back to token-savings economics instead of refusing to optimize.
@@ -102,7 +102,7 @@ This creates `.shanaxon.json` with v6.1 intelligence and economics defaults and 
 | `get_file_diff_context` | Extracts uncommitted git diff hunks with configurable context lines. | `filePath`, `contextLines` |
 | `get_blast_radius` | Computes N-hop forward and reverse dependency impact for changing a file. | `filePath`, `maxHops` |
 | `reindex_workspace` | Crawls workspace files, rebuilds the AST import graph, and warms `.shanaxon/cache.json`. | *None* |
-| `retrieve_original` | Restores original uncompressed source from a `[Shanaxon:retrieve hash=...]` marker. | `hash` |
+| `retrieve_original` | Restores original uncompressed source from a `[shanaxon:retrieve hash=...]` marker. | `hash` |
 
 ### Prompt, Schema & Output Compression
 | MCP Tool | Description | Key Parameters |
@@ -117,7 +117,7 @@ This creates `.shanaxon.json` with v6.1 intelligence and economics defaults and 
 | MCP Tool | Description | Key Parameters |
 |---|---|---|
 | `analyze_task` | Classifies a prompt into a `TaskProfile` and resolves `ModelPolicy` tier limits. | `prompt`, `modelName` |
-| `store_critical_memory` | Persists architectural decisions, constraints, dependencies, or gotchas in `.Shanaxon/memory.json`. | `category`, `title`, `content`, `priority`, `tags` |
+| `store_critical_memory` | Persists architectural decisions, constraints, dependencies, or gotchas in `.shanaxon/memory.json`. | `category`, `title`, `content`, `priority`, `tags` |
 | `recall_critical_memory` | Recalls relevant critical memories with staleness and contradiction detection. | `query`, `category`, `limit` |
 | `list_critical_memory` | Lists stored critical memories, optionally filtered by category. | `category` |
 | `delete_critical_memory` | Deletes a critical memory entry by ID. | `id` |
@@ -176,15 +176,31 @@ npm install
 npm run build
 npm --prefix vscode-extension run build
 
+# Real MCP stdio E2E (build first; spawns dist/index.js)
+npm run verify:e2e
+
+# Deterministic 50-scenario component suite
+npm run verify:benchmark
+
 # Run core verification suites
 npx ts-node src/core/verify_phase14.ts
 npx ts-node src/core/verify_budget.ts
 npx ts-node src/core/verify_phase10.ts
 node dist/core/verify_server.js
 
-# Run offline 200-task economic validation
+# Run offline local-corpus validation (local snapshots + synthetic fixtures)
 npm run validate
+
+# Run provider experiment harness (mock mode when no API key is configured)
+npm run validate:real
 ```
+
+### Validation Notes & Limitations
+
+- Token counts use Shanaxon's local char-ratio heuristic estimator, not a BPE tokenizer or provider usage headers.
+- The offline validation corpus consists of local workspace snapshots and self-contained synthetic fixtures; no upstream repositories are cloned or pinned.
+- Quality checks are deterministic AST/structural gates plus an optional local rule-based proxy; no external LLM judge is called and evaluation API cost is $0.
+- Cost figures are local pricing-table estimates including a configurable optimizer overhead rate, not provider invoices.
 
 ---
 

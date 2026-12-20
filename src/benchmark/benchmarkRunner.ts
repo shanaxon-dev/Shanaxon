@@ -14,7 +14,7 @@ import { evaluateParetoTradeoff, OptimizationCandidate } from '../intelligence/p
 import { evaluateEconomicGate } from '../intelligence/economicGate';
 import { AttemptTracker } from '../intelligence/attemptTracker';
 import { createOptimizationReceipt } from '../intelligence/optimizationMetadata';
-import { runTokenAccuracyValidation } from '../validation/tokenAccuracyValidator';
+import { runTokenEstimatorComparison } from '../validation/tokenAccuracyValidator';
 import { CorpusBuilder } from '../validation/corpusBuilder';
 import { evaluateQuality } from '../validation/qualityEvaluator';
 import { OptimizerCalibrator } from '../validation/optimizerCalibrator';
@@ -501,23 +501,33 @@ export async function runBenchmarkSuite(workspaceRoot: string): Promise<Benchmar
     details: `Calculated retry cost for 2 failed attempts: ${retryCost35}`
   });
 
-  // Scenario 36: Token Count Calibration Engine
-  const calib36 = await runTokenAccuracyValidation(workspaceRoot);
+  // Scenario 36: Local Token Estimator Comparison (heuristic vs heuristic)
+  const calib36 = await runTokenEstimatorComparison(workspaceRoot);
   results.push({
     scenarioId: 'SCENARIO_36',
-    title: 'Token Count Calibration Engine',
-    passed: calib36.sampledFilesCount > 0 && calib36.recommendedCounter === 'tokenizer',
-    details: `Sampled files: ${calib36.sampledFilesCount}, Recommended counter: ${calib36.recommendedCounter}`
+    title: 'Local Token Estimator Comparison (Heuristic vs Heuristic)',
+    passed:
+      calib36.sampledFilesCount > 0 &&
+      calib36.recommendedEstimator === 'structure-aware-heuristic' &&
+      calib36.groundTruthExternalTokenizerUsed === false,
+    details: `Sampled files: ${calib36.sampledFilesCount}, Recommended estimator: ${calib36.recommendedEstimator}, External tokenizer: ${calib36.groundTruthExternalTokenizerUsed}`
   });
 
-  // Scenario 37: Dual-Corpus Provenance Tracking (60/40 Split)
+  // Scenario 37: Local Corpus Provenance Tracking
   const corpusBuilder37 = new CorpusBuilder(workspaceRoot);
   const corpus37 = await corpusBuilder37.buildAndSaveCorpus();
+  const local37 = corpus37.tasks.filter(t => t.provenance.provenanceType === 'local_workspace_snapshot').length;
+  const synthetic37 = corpus37.tasks.filter(t => t.provenance.provenanceType === 'synthetic_fixture').length;
   results.push({
     scenarioId: 'SCENARIO_37',
-    title: 'Dual-Corpus Provenance Tracking (60/40 Split)',
-    passed: corpus37.totalTasks === 200 && corpus37.tokenistRepoRatioPct === 60.0 && corpus37.tasks[130].provenance.commitSha !== undefined,
-    details: `Total tasks: ${corpus37.totalTasks}, Ratio: ${corpus37.tokenistRepoRatioPct}% / ${corpus37.externalRepoRatioPct}%`
+    title: 'Local Corpus Provenance Tracking',
+    passed:
+      corpus37.totalTasks === 200 &&
+      local37 + synthetic37 === corpus37.totalTasks &&
+      Math.abs(corpus37.localWorkspaceRatioPct + corpus37.syntheticFixtureRatioPct - 100) < 0.2 &&
+      corpus37.tasks[130].provenance.provenanceType === 'synthetic_fixture' &&
+      typeof corpus37.provenanceNote === 'string',
+    details: `Total tasks: ${corpus37.totalTasks}, Provenance: ${local37} local snapshots (${corpus37.localWorkspaceRatioPct}%) / ${synthetic37} synthetic (${corpus37.syntheticFixtureRatioPct}%)`
   });
 
   // Scenario 38: Deterministic Quality Evaluator Structural Scoring
@@ -534,20 +544,24 @@ export async function runBenchmarkSuite(workspaceRoot: string): Promise<Benchmar
     details: `Method: ${qual38.evaluationMethod}, Score: ${qual38.finalQualityScore}`
   });
 
-  // Scenario 39: Hybrid Quality Evaluator Opt-In LLM Judge Cost Isolation
-  process.env.SHANAXON_ENABLE_LLM_JUDGE = 'true';
+  // Scenario 39: Opt-In Local Heuristic Proxy (No External API Cost)
+  process.env.SHANAXON_ENABLE_HEURISTIC_PROXY = 'true';
   const qual39 = await evaluateQuality({
     taskId: 'task_39',
     tier: 'medium',
     originalText: 'class User { name: string; }',
     compressedText: 'class User { name: string; }',
   });
-  delete process.env.SHANAXON_ENABLE_LLM_JUDGE;
+  delete process.env.SHANAXON_ENABLE_HEURISTIC_PROXY;
   results.push({
     scenarioId: 'SCENARIO_39',
-    title: 'Hybrid Quality Evaluator Opt-In LLM Judge Cost Isolation',
-    passed: qual39.evaluationMethod === 'hybrid' && qual39.evaluationCostUsd > 0 && qual39.llmJudge !== undefined,
-    details: `Method: ${qual39.evaluationMethod}, Evaluation Cost: $${qual39.evaluationCostUsd}`
+    title: 'Opt-In Local Heuristic Proxy (No External API Cost)',
+    passed:
+      qual39.evaluationMethod === 'deterministic_with_heuristic_proxy' &&
+      qual39.evaluationCostUsd === 0 &&
+      qual39.heuristicProxy !== undefined &&
+      qual39.heuristicProxy.externalApiCalled === false,
+    details: `Method: ${qual39.evaluationMethod}, Evaluation Cost: $${qual39.evaluationCostUsd}, Evaluator: ${qual39.heuristicProxy?.evaluator}`
   });
 
   // Scenario 40: Optimizer Calibrator Hardware Metrics
@@ -613,7 +627,17 @@ export async function runBenchmarkSuite(workspaceRoot: string): Promise<Benchmar
   const res44 = await validator43.validateTask({
     id: 'task_44_tiny',
     title: 'Tiny Prompt Abstention',
-    provenance: { repository: 'Darshitakhanna/tokenist', commitSha: 'v6.0', license: 'MIT', language: 'typescript', projectSize: 'small', taskType: 'one_off_query', workloadType: 'minimal' },
+    provenance: {
+      provenanceType: 'synthetic_fixture',
+      repository: 'synthetic-fixture',
+      commitSha: 'synthetic-fixture-v1',
+      license: 'synthetic',
+      language: 'typescript',
+      projectSize: 'small',
+      taskType: 'one_off_query',
+      workloadType: 'minimal',
+      sourceNote: 'Self-contained synthetic minimal fixture generated locally in benchmark scenario 44.',
+    },
     rawContent: 'let x = 1;',
     taskQuery: 'Check variable value',
     expectedMinQualityScore: 0.90,

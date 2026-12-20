@@ -28,7 +28,7 @@ export interface CalibrationSummary {
 }
 
 /**
- * Instruments and calibrates Tokenist optimizer computational overhead.
+ * Instruments and calibrates Shanaxon optimizer computational overhead.
  * Tracks wall-clock latency, CPU usage, heap memory, and token throughput density.
  */
 export class OptimizerCalibrator {
@@ -55,6 +55,57 @@ export class OptimizerCalibrator {
 
     const result = fn();
 
+    const measurement = this.finalizeMeasurement(
+      taskId,
+      tier,
+      tokensProcessed,
+      ratePerSec,
+      startWall,
+      startCpu,
+      startMem
+    );
+
+    return { result, measurement };
+  }
+
+  public async measureExecutionAsync<T>(
+    taskId: string,
+    tier: string,
+    tokensProcessed: number,
+    fn: () => Promise<T>
+  ): Promise<{ result: T; measurement: ResourceMeasurement }> {
+    const ratePerSec = process.env.SHANAXON_OPTIMIZER_COST_PER_SECOND
+      ? parseFloat(process.env.SHANAXON_OPTIMIZER_COST_PER_SECOND)
+      : 0.001;
+
+    const startMem = process.memoryUsage().heapUsed;
+    const startCpu = process.cpuUsage();
+    const startWall = Date.now();
+
+    const result = await fn();
+
+    const measurement = this.finalizeMeasurement(
+      taskId,
+      tier,
+      tokensProcessed,
+      ratePerSec,
+      startWall,
+      startCpu,
+      startMem
+    );
+
+    return { result, measurement };
+  }
+
+  private finalizeMeasurement(
+    taskId: string,
+    tier: string,
+    tokensProcessed: number,
+    ratePerSec: number,
+    startWall: number,
+    startCpu: NodeJS.CpuUsage,
+    startMem: number
+  ): ResourceMeasurement {
     const wallClockMs = Math.max(1, Date.now() - startWall);
     const diffCpu = process.cpuUsage(startCpu);
     const cpuTimeMs = Math.round((diffCpu.user + diffCpu.system) / 1000);
@@ -69,7 +120,7 @@ export class OptimizerCalibrator {
       cpuTimeMs,
       memoryUsageMb,
       tokensProcessed,
-      optimizationStrategy: 'ast_compression_v6',
+      optimizationStrategy: 'ast_compression_v6.1',
       optimizationTier: tier,
       configuredRatePerSec: ratePerSec,
       estimatedCostUsd,
@@ -78,7 +129,7 @@ export class OptimizerCalibrator {
 
     this.measurements.push(measurement);
 
-    return { result, measurement };
+    return measurement;
   }
 
   public getSummary(): CalibrationSummary {
@@ -168,7 +219,7 @@ ${summary.measurements
 
 ---
 
-*Report generated automatically by Tokenist v6.1 OptimizerCalibrator.*
+*Report generated automatically by Shanaxon v6.1.1 OptimizerCalibrator.*
 `;
 
     fs.writeFileSync(reportPath, content, 'utf-8');

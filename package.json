@@ -26,6 +26,8 @@
     "export": "ts-node src/cli/export.ts",
     "validate": "ts-node src/validation/realWorldBenchmark.ts",
     "validate:real": "ts-node src/validation/realProviderExperiment.ts",
+    "verify:e2e": "ts-node src/core/verify_mcp_e2e.ts",
+    "verify:benchmark": "ts-node src/core/benchmarkReal.ts",
     "prepublishOnly": "npm run build"
   },
   "keywords": [

@@ -37,7 +37,7 @@ import { getTersePrompt } from './core/terseMode';
 import { SchemaCompressor } from './core/schemaCompressor';
 import { ContextReceiptGenerator } from './core/contextReceipt';
 
-// Shanaxon v6.0 Context Intelligence & Capability Equalization Extensions
+// Shanaxon v6.1 Context Intelligence & Capability Equalization Extensions
 import { classifyTask } from './intelligence/taskUnderstanding';
 import { getModelPolicy, adjustTierForModel } from './intelligence/modelPolicy';
 import { storeMemory, recallMemory, listMemory, deleteMemory } from './intelligence/criticalMemory';
@@ -104,7 +104,7 @@ export class McpCompressionServer {
     this.server = new Server(
       {
         name: 'shanaxon-mcp',
-        version: '6.1.0',
+        version: '6.1.1',
       },
       {
         capabilities: {
@@ -200,7 +200,7 @@ export class McpCompressionServer {
   }
 
   private setupHandlers() {
-    // 1. List available tools (13 total in v5.0.0)
+    // 1. List available tools (22 total in v6.1.1)
     this.server.setRequestHandler(ListToolsRequestSchema, async () => {
       return {
         tools: [
@@ -263,7 +263,7 @@ export class McpCompressionServer {
           {
             name: 'get_file_diff_context',
             description:
-              'Gets uncommitted git changes of a file with surrounding context lines, giving 90-95% token savings compared to full file reads.',
+              'Gets uncommitted git changes of a file with surrounding context lines. Often smaller than reading the full file; exact savings depend on diff size and context lines.',
             inputSchema: {
               type: 'object',
               properties: {
@@ -344,7 +344,7 @@ export class McpCompressionServer {
           {
             name: 'compress_output',
             description:
-              'Compresses non-code content (JSON API responses, terminal output, build logs, stack traces) using intelligent content-type-aware crushing. Reduces tokens by 60-90% while preserving errors and key data.',
+              'Compresses non-code content (JSON API responses, terminal output, build logs, stack traces) using content-type-aware crushing. Reduces token volume for repetitive/structured content while preserving errors and key data; savings vary by payload.',
             inputSchema: {
               type: 'object',
               properties: {
@@ -359,7 +359,7 @@ export class McpCompressionServer {
           {
             name: 'stabilize_prompt',
             description:
-              'Reorganizes a prompt by relocating dynamic values (timestamps, UUIDs, hashes, PIDs) to the end, making the static prefix cache-friendly for Anthropic/OpenAI KV caching (~90% cost reduction on cached portion).',
+              'Reorganizes a prompt by relocating dynamic values (timestamps, UUIDs, hashes, PIDs) to the end, keeping the static prefix stable for provider prompt caching where supported. Actual cost reduction depends on model and cache behavior.',
             inputSchema: {
               type: 'object',
               properties: {
@@ -374,7 +374,7 @@ export class McpCompressionServer {
           {
             name: 'get_terse_system_prompt',
             description:
-              'Returns an optimized system prompt instruction that forces the LLM to respond concisely, saving output tokens (which cost 3-5x more than input). Choose minimal (60-75% savings), compact (30-50% savings), or standard (no change).',
+              'Returns a system prompt instruction asking the LLM to respond concisely to reduce output tokens (which typically cost more than input tokens). Choose minimal, compact, or standard (no change); exact savings depend on model and task.',
             inputSchema: {
               type: 'object',
               properties: {
@@ -430,7 +430,7 @@ export class McpCompressionServer {
             },
           },
 
-          // --- SHANAXON v6.0 CONTEXT INTELLIGENCE & CAPABILITY EQUALIZATION TOOLS ---
+          // --- SHANAXON v6.1 CONTEXT INTELLIGENCE & CAPABILITY EQUALIZATION TOOLS ---
           {
             name: 'analyze_task',
             description:
@@ -580,7 +580,7 @@ export class McpCompressionServer {
           {
             name: 'run_benchmark',
             description:
-              'Runs the Shanaxon 16-scenario benchmark suite validating task classification, model policies, memory operations, context scoring, evidence evaluation, quality gate, and failure detection.',
+              'Runs the Shanaxon 50-scenario deterministic benchmark suite validating task classification, model policies, memory operations, context scoring, evidence evaluation, quality gate, failure detection, and validation harness modules.',
             inputSchema: {
               type: 'object',
               properties: {},
@@ -589,7 +589,7 @@ export class McpCompressionServer {
           {
             name: 'get_optimization_receipt',
             description:
-              'Retrieves the last generated Shanaxon v6.0 OptimizationReceipt containing quality gate status, token savings, evidence completeness, and execution telemetry.',
+              'Retrieves the last generated Shanaxon OptimizationReceipt containing quality gate status, token savings, evidence completeness, and execution telemetry.',
             inputSchema: {
               type: 'object',
               properties: {},
@@ -667,7 +667,10 @@ export class McpCompressionServer {
           let qualityPassed = true;
           let qualityScore = 1.0;
           let qualityWarnings: string[] = [];
-          let econDecision: 'OPTIMIZE' | 'FALLBACK_BASELINE' = 'OPTIMIZE';
+          // Reserve retrieve-marker token overhead up front so a hard maxTokenBudget
+          // is respected even after the CCR marker is appended to compressed output.
+          const markerReserveTokens = maxBudget ? this.retrieveCache.markerOverheadTokens(normalizedFilePath) : 0;
+          const contentBudget = maxBudget ? Math.max(1, maxBudget - markerReserveTokens) : undefined;
 
           // Check AstCache for all 3 tiers; measure compression wall-clock time only on cache misses
           let cachedNormal = await this.cache.get(normalizedFilePath, 'normal', fileCode);
@@ -716,18 +719,17 @@ export class McpCompressionServer {
               itemsOmitted: 0,
             });
 
-            econDecision = decisionResult.decision;
             activeTier = decisionResult.selectedTier;
             compressedContent = decisionResult.outputText;
             qualityPassed = decisionResult.qualityPassed;
             qualityScore = decisionResult.qualityScore;
             qualityWarnings = decisionResult.warnings;
 
-            if (maxBudget && estimateTokens(compressedContent, normalizedFilePath) > maxBudget) {
+            if (contentBudget && estimateTokens(compressedContent, normalizedFilePath) > contentBudget) {
               const { results } = await enforceBudget(
                 [{ filePath: normalizedFilePath, code: fileCode }],
                 this.engine,
-                maxBudget,
+                contentBudget,
                 undefined,
                 {
                   activeModel: config.activeModel,
@@ -742,7 +744,23 @@ export class McpCompressionServer {
               }
             }
 
-            if (econDecision === 'OPTIMIZE' && activeTier !== 'normal' && activeTier !== 'omitted') {
+            // Re-evaluate quality against the final (possibly budget-adjusted) tier/content.
+            if (activeTier !== 'omitted' && config.enableQualityGate !== false) {
+              const finalGate = evaluateQualityGate(
+                fileCode,
+                compressedContent,
+                taskProfile,
+                activeTier,
+                qualityFloor
+              );
+              qualityPassed = finalGate.passed;
+              qualityScore = finalGate.score;
+              qualityWarnings = Array.from(new Set([...qualityWarnings, ...finalGate.warnings]));
+            }
+
+            // Inject the CCR marker only after the final tier is locked in, so medium/
+            // aggressive output is always reversible even when maxTokenBudget escalated it.
+            if (activeTier !== 'normal' && activeTier !== 'omitted') {
               compressedContent = this.retrieveCache.injectMarker(
                 compressedContent,
                 fileCode,
@@ -750,6 +768,21 @@ export class McpCompressionServer {
                 activeTier
               );
             }
+
+            // Keep the session receipt aligned with the final emitted content.
+            const finalRawTokensEcon = estimateTokens(fileCode, normalizedFilePath);
+            const finalCompTokensEcon = estimateTokens(compressedContent, normalizedFilePath);
+            decisionResult.receipt.originalTokenEstimate = finalRawTokensEcon;
+            decisionResult.receipt.finalTokenEstimate = finalCompTokensEcon;
+            decisionResult.receipt.compressionRatio =
+              finalCompTokensEcon > 0 ? parseFloat((finalRawTokensEcon / finalCompTokensEcon).toFixed(2)) : 1.0;
+            decisionResult.receipt.savingsPct =
+              finalRawTokensEcon > 0
+                ? parseFloat((((finalRawTokensEcon - finalCompTokensEcon) / finalRawTokensEcon) * 100).toFixed(2))
+                : 0;
+            decisionResult.receipt.qualityGatePassed = qualityPassed;
+            decisionResult.receipt.qualityScore = qualityScore;
+            decisionResult.receipt.warnings = Array.from(new Set([...decisionResult.receipt.warnings, ...qualityWarnings]));
 
             this.persistReceiptAsync(decisionResult.receipt);
           } else {
@@ -786,20 +819,11 @@ export class McpCompressionServer {
               }
             }
 
-            if (activeTier !== 'normal') {
-              compressedContent = this.retrieveCache.injectMarker(
-                compressedContent,
-                fileCode,
-                normalizedFilePath,
-                activeTier
-              );
-            }
-
-            if (maxBudget) {
+            if (contentBudget && estimateTokens(compressedContent, normalizedFilePath) > contentBudget) {
               const { results } = await enforceBudget(
                 [{ filePath: normalizedFilePath, code: fileCode }],
                 this.engine,
-                maxBudget,
+                contentBudget,
                 undefined,
                 {
                   activeModel: config.activeModel,
@@ -812,6 +836,15 @@ export class McpCompressionServer {
                 compressedContent = results[0].content;
                 activeTier = results[0].tier;
               }
+            }
+
+            if (activeTier !== 'normal' && activeTier !== 'omitted') {
+              compressedContent = this.retrieveCache.injectMarker(
+                compressedContent,
+                fileCode,
+                normalizedFilePath,
+                activeTier
+              );
             }
 
             const rawTokensFallback = estimateTokens(fileCode, normalizedFilePath);
@@ -837,6 +870,7 @@ export class McpCompressionServer {
           }
 
           await this.cache.flushToDisk();
+          await this.retrieveCache.flushToDisk();
           this.metricsCollector
             .logMetrics(normalizedFilePath, fileCode, compressedContent, activeTier, Math.round(optimizerDurationMs), config.telemetryRotationLimit)
             .catch(() => {});
@@ -1063,7 +1097,7 @@ export class McpCompressionServer {
           };
         }
 
-        // --- v6.0 CONTEXT INTELLIGENCE TOOL HANDLERS ---
+        // --- v6.1 CONTEXT INTELLIGENCE TOOL HANDLERS ---
 
         if (name === 'analyze_task') {
           const prompt = String(args?.prompt);
@@ -1328,7 +1362,7 @@ export class McpCompressionServer {
 
     const importanceMap = this.importanceScorer.calculatePageRank(importGraph);
 
-    // v6.0 Context Intelligence Pipeline Execution
+    // v6.1 Context Intelligence Pipeline Execution
     const intel = await this.runIntelligencePipeline(
       activePrompt,
       fileInputs,
@@ -1529,9 +1563,12 @@ export class McpCompressionServer {
     const optimizedMapText = formatMapBody(finalResults);
 
     let effectiveResults = finalResults;
-    const includedCount = finalResults.filter((r) => r.tier === 'normal').length;
-    const summarizedCount = finalResults.filter((r) => r.tier === 'medium' || r.tier === 'aggressive').length;
-    const omittedCount = finalResults.filter((r) => r.tier === 'omitted').length;
+    const preEconIncludedCount = finalResults.filter((r) => r.tier === 'normal').length;
+    const preEconSummarizedCount = finalResults.filter((r) => r.tier === 'medium' || r.tier === 'aggressive').length;
+    const preEconOmittedCount = finalResults.filter((r) => r.tier === 'omitted').length;
+
+    let pendingEconReceipt: OptimizationReceipt | null = null;
+    const pendingFallbackWarnings: string[] = intel.taskProfile ? [intel.taskProfile.reasoning] : [];
 
     if (config.economics?.enabled !== false) {
       const hasAggressive = finalResults.some((r) => r.tier === 'aggressive');
@@ -1554,6 +1591,13 @@ export class McpCompressionServer {
                 constraintCommentScore: Number(
                   avg(perFileQualityResults.map((q) => q.signals?.constraintCommentScore ?? 1.0)).toFixed(4)
                 ),
+                apiRetentionScore: Number(
+                  avg(
+                    perFileQualityResults.map(
+                      (q) => q.signals?.apiRetentionScore ?? q.signals?.symbolScore ?? 1.0
+                    )
+                  ).toFixed(4)
+                ),
               },
             }
           : undefined;
@@ -1567,47 +1611,96 @@ export class McpCompressionServer {
         qualityScores: aggregateQuality ? { [aggregateTier]: aggregateQuality } : undefined,
         taskProfile: effectiveTaskProfile,
         optimizerDurationMs: compressionDurationMs,
-        itemsIncluded: includedCount,
-        itemsSummarized: summarizedCount,
-        itemsOmitted: omittedCount,
+        itemsIncluded: preEconIncludedCount,
+        itemsSummarized: preEconSummarizedCount,
+        itemsOmitted: preEconOmittedCount,
       });
 
-      if (econDecision.decision === 'OPTIMIZE') {
-        for (const res of effectiveResults) {
-          if (res.tier !== 'normal' && res.tier !== 'omitted') {
-            const origCode = fileInputs.find((f) => f.filePath === res.filePath)?.code || '';
-            res.content = this.retrieveCache.injectMarker(res.content, origCode, res.filePath, res.tier);
-          }
-        }
-      } else {
+      if (econDecision.decision !== 'OPTIMIZE') {
         // FALLBACK_BASELINE: serve uncompressed baseline map unless explicit maxTokenBudget requires budget-enforced safety
         if (!maxTokenBudget || estimateTokens(baselineMapText) <= maxTokenBudget) {
           effectiveResults = baselineEntries;
         }
       }
 
-      this.persistReceiptAsync(econDecision.receipt);
-    } else {
-      for (const res of effectiveResults) {
-        if (res.tier !== 'normal' && res.tier !== 'omitted') {
-          const origCode = fileInputs.find((f) => f.filePath === res.filePath)?.code || '';
-          res.content = this.retrieveCache.injectMarker(res.content, origCode, res.filePath, res.tier);
-        }
-      }
+      pendingEconReceipt = econDecision.receipt;
+    }
 
-      const rawTotalTokens = fileInputs.reduce((sum, f) => sum + estimateTokens(f.code, f.filePath), 0);
-      const finalTotalTokens = effectiveResults
+    // Inject CCR markers into every emitted non-normal file, independent of the
+    // economics gate, so compressed map content is always reversible.
+    for (const res of effectiveResults) {
+      if (
+        res.tier !== 'normal' &&
+        res.tier !== 'omitted' &&
+        !res.content.includes('[shanaxon:retrieve')
+      ) {
+        const origCode = fileInputs.find((f) => f.filePath === res.filePath)?.code || '';
+        res.content = this.retrieveCache.injectMarker(res.content, origCode, res.filePath, res.tier);
+      }
+    }
+
+    const computeIncludedTokens = () =>
+      effectiveResults
         .filter((r) => r.tier !== 'omitted')
         .reduce((sum, r) => sum + estimateTokens(r.content, r.filePath), 0);
 
+    // Hard-budget guarantee after marker injection: omit lowest-importance files
+    // (ties: largest token consumers first) until the emitted token total fits.
+    if (maxTokenBudget) {
+      let total = computeIncludedTokens();
+      if (total > maxTokenBudget) {
+        const dropCandidates = effectiveResults
+          .filter((r) => r.tier !== 'omitted')
+          .sort((a, b) => {
+            const impA = importanceScoresMap.get(a.filePath) ?? importanceScoresMap.get(path.resolve(a.filePath)) ?? 0.5;
+            const impB = importanceScoresMap.get(b.filePath) ?? importanceScoresMap.get(path.resolve(b.filePath)) ?? 0.5;
+            if (impA !== impB) return impA - impB;
+            return estimateTokens(b.content, b.filePath) - estimateTokens(a.content, a.filePath);
+          });
+        for (const candidate of dropCandidates) {
+          if (total <= maxTokenBudget) break;
+          const target = effectiveResults.find((r) => r.filePath === candidate.filePath);
+          if (!target) continue;
+          total -= estimateTokens(target.content, target.filePath);
+          target.content = `[File "${target.filePath}" omitted to stay within token budget]`;
+          target.tier = 'omitted';
+          total += estimateTokens(target.content, target.filePath);
+        }
+      }
+    }
+
+    const includedCount = effectiveResults.filter((r) => r.tier === 'normal').length;
+    const summarizedCount = effectiveResults.filter((r) => r.tier === 'medium' || r.tier === 'aggressive').length;
+    const omittedCount = effectiveResults.filter((r) => r.tier === 'omitted').length;
+
+    const finalRawTotalTokens = fileInputs.reduce((sum, f) => sum + estimateTokens(f.code, f.filePath), 0);
+    const finalTotalTokens = computeIncludedTokens();
+
+    if (pendingEconReceipt) {
+      pendingEconReceipt.originalTokenEstimate = finalRawTotalTokens;
+      pendingEconReceipt.finalTokenEstimate = finalTotalTokens;
+      pendingEconReceipt.compressionRatio =
+        finalTotalTokens > 0 ? parseFloat((finalRawTotalTokens / finalTotalTokens).toFixed(2)) : 1.0;
+      pendingEconReceipt.savingsPct =
+        finalRawTotalTokens > 0
+          ? parseFloat((((finalRawTotalTokens - finalTotalTokens) / finalRawTotalTokens) * 100).toFixed(2))
+          : 0;
+      pendingEconReceipt.itemsIncluded = includedCount;
+      pendingEconReceipt.itemsSummarized = summarizedCount;
+      pendingEconReceipt.itemsOmitted = omittedCount;
+      this.persistReceiptAsync(pendingEconReceipt);
+    } else {
       const optReceipt = createOptimizationReceipt({
         timestamp: new Date().toISOString(),
         taskType: effectiveTaskProfile.taskType,
         model: config.activeModel || 'claude-3-5-sonnet',
-        originalTokenEstimate: rawTotalTokens,
+        originalTokenEstimate: finalRawTotalTokens,
         finalTokenEstimate: finalTotalTokens,
-        compressionRatio: finalTotalTokens > 0 ? parseFloat((rawTotalTokens / finalTotalTokens).toFixed(2)) : 1.0,
-        savingsPct: rawTotalTokens > 0 ? parseFloat((((rawTotalTokens - finalTotalTokens) / rawTotalTokens) * 100).toFixed(2)) : 0,
+        compressionRatio: finalTotalTokens > 0 ? parseFloat((finalRawTotalTokens / finalTotalTokens).toFixed(2)) : 1.0,
+        savingsPct:
+          finalRawTotalTokens > 0
+            ? parseFloat((((finalRawTotalTokens - finalTotalTokens) / finalRawTotalTokens) * 100).toFixed(2))
+            : 0,
         qualityGatePassed: true,
         qualityScore: 1.0,
         evidenceCompleteness: 1.0,
@@ -1615,10 +1708,12 @@ export class McpCompressionServer {
         itemsSummarized: summarizedCount,
         itemsOmitted: omittedCount,
         executionTimeMs: Math.round(compressionDurationMs),
-        warnings: intel.taskProfile ? [intel.taskProfile.reasoning] : []
+        warnings: pendingFallbackWarnings
       });
       this.persistReceiptAsync(optReceipt);
     }
+
+    await this.retrieveCache.flushToDisk();
 
     for (const res of effectiveResults) {
       if (res.tier !== 'omitted') {

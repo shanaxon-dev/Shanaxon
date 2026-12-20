@@ -1,26 +1,29 @@
 {
   "project": {
-    "name": "tokenist-optimizer",
-    "displayName": "Tokenist — Open-Source Local Token Optimizer Layer",
-    "version": "1.0.1",
-    "serverVersion": "5.0.0",
-    "description": "Open-Source Local Token Optimizer Layer for AI Agents",
+    "name": "shanaxon-mcp",
+    "displayName": "Shanaxon — Open-Source Local Context Optimization Layer",
+    "version": "6.1.1",
+    "serverVersion": "6.1.1",
+    "description": "Open-Source Local Context Optimization, Intelligence & FinOps Layer for AI Coding Agents",
     "license": "MIT",
-    "runtime": "Node.js (v18+)",
-    "language": "TypeScript 5.9.3",
-    "repositoryRoot": "j:\\T-V1",
+    "runtime": "Node.js (>=18)",
+    "language": "TypeScript",
+    "repositoryRoot": "local workspace",
     "entryPoints": {
       "mcpStdioServer": "dist/index.js",
       "mcpServerImplementation": "dist/server.js",
       "cliInitWizard": "dist/cli/init.js",
       "cliExportLogs": "dist/cli/export.js",
       "dashboardServer": "dist/dashboard/server.js",
-      "benchmarkRunner": "src/core/benchmarkReal.ts"
+      "benchmarkRunner": "src/core/benchmarkReal.ts",
+      "mcpE2EVerification": "src/core/verify_mcp_e2e.ts",
+      "deterministicBenchmarkSuite": "src/benchmark/benchmarkRunner.ts"
     }
   },
   "architecture": {
     "type": "Standalone Local Model Context Protocol (MCP) Server",
-    "transport": "stdio JSON-RPC (primary), HTTP server mode (optional via CLI flags)",
+    "transport": "stdio JSON-RPC",
+    "dashboardTransport": "Separate local HTTP analytics server (shanaxon dashboard, default port 3333)",
     "layers": [
       {
         "layer": "MCP Protocol Handler",
@@ -48,14 +51,29 @@
         "status": "IMPLEMENTED"
       },
       {
-        "layer": "Semantic & Hybrid Ranker",
-        "file": "src/core/embeddingRanker.ts & src/core/hybridRanker.ts",
+        "layer": "Reversible Retrieve Cache",
+        "file": "src/core/retrieveCache.ts",
         "status": "IMPLEMENTED"
       },
       {
-        "layer": "LRU Content-Hash Cache",
+        "layer": "Semantic & Hybrid Ranker",
+        "file": "src/core/embeddingRanker.ts & src/core/hybridRanker.ts",
+        "status": "IMPLEMENTED (BM25 default; optional lazy ONNX embeddings with lexical fallback)"
+      },
+      {
+        "layer": "Content-Hash & Disk Cache",
         "file": "src/core/cache.ts & src/core/hashCache.ts",
         "status": "IMPLEMENTED"
+      },
+      {
+        "layer": "Context Intelligence & Economics",
+        "file": "src/intelligence/*",
+        "status": "IMPLEMENTED"
+      },
+      {
+        "layer": "Validation & Reporting Harness",
+        "file": "src/validation/* & src/reporting/validationReporter.ts",
+        "status": "IMPLEMENTED (local corpus + honest heuristic reporting)"
       },
       {
         "layer": "Telemetry & Cost Reporter",
@@ -70,20 +88,19 @@
     ]
   },
   "runtime": {
-    "startupTimeMs": "< 200ms",
-    "cacheHitLatencyMs": "< 1ms (memory), < 5ms (disk)",
-    "cacheMissLatencyMs": "0.8ms - 1.8ms per file",
     "dependencies": {
       "@modelcontextprotocol/sdk": "^1.29.0",
       "web-tree-sitter": "^0.20.8",
       "tree-sitter-wasms": "^0.1.13",
-      "@xenova/transformers": "^1.4.2",
       "ignore": "^7.0.6"
+    },
+    "optionalDependencies": {
+      "@xenova/transformers": "lazy-loaded when local ONNX semantic embeddings are enabled; falls back to lexical ranking when absent"
     }
   },
   "mcp": {
     "protocolVersion": "1.0.0",
-    "registeredToolsCount": 13,
+    "registeredToolsCount": 22,
     "tools": [
       "fetch_optimized_repository_map",
       "read_optimized_file",
@@ -97,12 +114,21 @@
       "get_terse_system_prompt",
       "compress_mcp_schemas",
       "get_blast_radius",
-      "get_context_receipt"
+      "get_context_receipt",
+      "analyze_task",
+      "store_critical_memory",
+      "recall_critical_memory",
+      "list_critical_memory",
+      "delete_critical_memory",
+      "equalize_context",
+      "detect_agent_failure",
+      "run_benchmark",
+      "get_optimization_receipt"
     ]
   },
   "apis": {
     "mcpStdio": "JSON-RPC 2.0 over process stdin/stdout",
-    "dashboardHttpApi": "http://localhost:3333/api/metrics (Express/HTTP server)"
+    "dashboardHttpApi": "http://localhost:3333/api/metrics (separate local analytics server)"
   },
   "optimizers": [
     {
@@ -111,55 +137,55 @@
       "status": "IMPLEMENTED",
       "tiers": ["normal", "medium", "aggressive"],
       "supportedLanguages": ["TypeScript", "JavaScript", "Python", "Go", "Rust", "Java", "C#"],
-      "averageSavings": "45% (medium), 84% (aggressive)"
+      "savingsNote": "Savings vary by file and task; measure with npm run benchmark or npm run verify:e2e. No universal savings percentage is claimed."
     },
     {
       "name": "PageRank Dependency Centrality Ranker",
       "type": "Graph-Based Importance Allocation",
       "status": "IMPLEMENTED",
-      "mechanism": "Power iteration graph analysis ranks imports. High PageRank -> normal tier, low PageRank -> aggressive tier."
+      "mechanism": "Power iteration graph analysis ranks imports. High PageRank prefers normal tier; low PageRank allows aggressive tier subject to quality/budget gates."
     },
     {
       "name": "Greedy Token Budget Allocator",
       "type": "Token Ceiling Enforcement",
       "status": "IMPLEMENTED",
-      "mechanism": "Escalates tiers greedily from normal -> medium -> aggressive -> omitted to meet maxTokenBudget."
+      "mechanism": "Escalates tiers and omits lower-importance files as needed to respect maxTokenBudget, reserving retrieve-marker overhead."
     },
     {
-      "name": "BM25 + ONNX Hybrid Semantic Search",
+      "name": "BM25 + Optional ONNX Hybrid Semantic Search",
       "type": "Query-Adaptive Context Filtering",
       "status": "IMPLEMENTED",
-      "mechanism": "Ranks files by query relevance using all-MiniLM-L6-v2 embeddings + BM25 keyword matching."
+      "mechanism": "BM25 keyword ranking by default; optional lazy local embeddings when @xenova/transformers is installed, with lexical fallback."
     },
     {
       "name": "CacheAligner Prompt Stabilizer",
-      "type": "KV-Cache Optimization",
+      "type": "Prompt Prefix Stabilization",
       "status": "IMPLEMENTED",
-      "mechanism": "Relocates dynamic tokens (UUIDs, timestamps) to end of prompt to maximize LLM prefix caching."
+      "mechanism": "Relocates dynamic tokens (UUIDs, timestamps, hashes, PIDs) to prompt suffix to keep static prefix stable for provider caching where supported."
     },
     {
       "name": "SmartCrusher Non-Code Content Compressor",
       "type": "JSON/Log/Stacktrace Compression",
       "status": "IMPLEMENTED",
-      "mechanism": "Crushes raw JSON API responses, build logs, and stack traces by 60-90%."
+      "mechanism": "Content-type-aware crushing of JSON, logs, and stack traces while preserving errors and key fields; savings vary by payload."
     },
     {
       "name": "SchemaCompressor MCP Tool Optimizer",
       "type": "Tool Definition Compression",
       "status": "IMPLEMENTED",
-      "mechanism": "Shortens MCP tool descriptions and parameter schemas to save context window tokens."
+      "mechanism": "Shortens MCP tool descriptions and parameter schemas to reduce context usage."
     }
   ],
   "decision_engine": {
-    "type": "Deterministic Rule-Based & Graph Centrality Engine",
-    "scoring": "PageRank centrality + BM25/ONNX cosine similarity score + Greedy Token Budget Escalation",
+    "type": "Deterministic Rule-Based, Quality-Gate & Graph Centrality Engine",
+    "scoring": "PageRank centrality + BM25/optional embedding similarity + quality gate + Pareto selection + economic gate",
     "llmDecisionMaker": false,
     "scoringFormula": "PageRank(P_i) = (1-d)/N + d * sum(PageRank(P_j)/OutDegree(P_j))",
     "weights": {
-      "pinnedFile": "Unlimited / Forced Normal Tier",
-      "recentGitDiffFile": "Forced Normal Tier (if gitAwareTiers enabled)",
-      "highPageRankNode": "Preserved at Normal/Medium Tier",
-      "lowPageRankNode": "Aggressively Compressed to Signature Map"
+      "pinnedFile": "Forced normal tier / preserved per config",
+      "recentGitDiffFile": "Forced normal tier when gitAwareTiers enabled",
+      "highPageRankNode": "Preserved at normal/medium tier",
+      "lowPageRankNode": "Allows aggressive compression when gates pass"
     }
   },
   "pricing": {
@@ -169,23 +195,27 @@
       "gpt-4o": 0.0000025,
       "gemini-2.5-pro": 0.00000125
     },
-    "calculationType": "Estimated / Simulated (based on raw vs compressed character length / 3.5)"
+    "calculationType": "Estimated using local model pricing table and Shanaxon heuristic token estimates; not provider billing reconciliation"
   },
   "savings": {
     "measurementType": "Estimated",
-    "formula": "rawTokens = text.length / 3.5, compressedTokens = compressed.length / 3.5, savedUSD = (rawTokens - compressedTokens) * rate",
+    "formula": "rawTokens = Tokenizer.countTokens(text, filePath); compressedTokens = Tokenizer.countTokens(compressed, filePath); savedUSD = estimated model cost difference including configured optimizer overhead",
+    "tokenEstimator": "Local extension/code-structure character-ratio heuristic; not a BPE tokenizer and not calibrated to provider usage headers",
     "realizedProviderVerification": false
   },
   "cache": {
-    "type": "Disk-Persistent LRU Cache + Content Hash",
-    "location": ".tokenist/cache.json",
+    "type": "Disk-Persistent AST Cache + Content Hash",
+    "location": ".shanaxon/cache.json",
+    "retrieveCacheLocation": ".shanaxon/retrieve_cache.json",
+    "memoryLocation": ".shanaxon/memory.json",
+    "economicsLedgerLocation": ".shanaxon/economics_ledger.json",
     "invalidation": "SHA-256 content hash matching or file mtime modification check",
     "crossTenantIsolation": false
   },
   "routing": {
     "modelRoutingImplemented": false,
     "providerSelectionImplemented": false,
-    "status": "NOT IMPLEMENTED (Optimizer operates entirely on local context window contents before model invocation)"
+    "status": "NOT IMPLEMENTED (optimizer operates on local context before model invocation)"
   },
   "prompt_optimization": {
     "mode": "ADVISORY & AST-TRANSFORMED",
@@ -195,7 +225,7 @@
   },
   "database": {
     "persistence": "NONE (No RDBMS or NoSQL database used)",
-    "storageMechanism": "Flat JSON files (.tokenist/cache.json and telemetry_ledger.json)"
+    "storageMechanism": "Flat JSON files under .shanaxon/ and telemetry_ledger.json"
   },
   "redis": {
     "used": false,
@@ -204,57 +234,59 @@
   "security": {
     "authentication": "NONE",
     "authorization": "NONE",
-    "tenantIsolation": "NONE (Single local machine/workspace context)",
-    "blockedFilePatterns": [".env", ".pem", ".key", ".p12", ".pfx", ".crt", ".git/**"]
+    "tenantIsolation": "NONE (single local machine/workspace context)",
+    "workspaceContainment": "Lexical + realpath containment checks",
+    "blockedFilePatterns": [".env*", "*.pem", "*.key", "*.p12", "*.pfx", "id_rsa", "id_ed25519", "*secret*", "*credential*"]
+  },
+  "validation": {
+    "tokenEstimator": "Local heuristic estimator; no external tokenizer ground truth",
+    "corpus": "validation/corpus/corpus_v1.json v1.1.0 (local workspace snapshots plus self-contained synthetic fixtures; actual ratios computed from task provenance; no upstream pinned repositories)",
+    "qualityEvaluator": "Deterministic structural gate + optional local rule-based heuristic proxy; no external LLM judge; evaluationCostUsd = 0",
+    "optimizerOverhead": "Measured wall-clock/CPU around actual engine.compress with configured rate estimate (default $0.001/sec)",
+    "providerExperiment": "Supports live provider API when configured; defaults to clearly labeled mock mode without an API key",
+    "mcpE2E": "npm run verify:e2e spawns compiled dist/index.js over real MCP stdio"
   },
   "testing": {
-    "testSuite": "Custom TypeScript Verification Scripts (verify_*.ts)",
-    "passingScripts": [
-      "verify.ts",
-      "verify_parser.ts",
-      "verify_server.ts",
-      "verify_middleware.ts",
-      "verify_multilang.ts",
-      "verify_budget.ts",
-      "verify_embedding.ts",
-      "verify_production.ts",
-      "verify_phase10.ts",
-      "verify_phase11.ts",
-      "verify_phase12.ts",
-      "verify_phase13.ts",
-      "verify_stress_audit.ts"
-    ],
-    "mockedComponents": ["ONNX model download fallback", "Git command fallback when git binary absent"]
+    "testSuite": "Deterministic TypeScript verification scripts, 50-scenario component benchmark, and real MCP stdio E2E",
+    "scripts": {
+      "build": "npm run build",
+      "mcpE2E": "npm run verify:e2e",
+      "deterministicBenchmark": "npm run verify:benchmark",
+      "localCorpusValidation": "npm run validate",
+      "providerHarness": "npm run validate:real"
+    },
+    "mockedComponents": ["Provider responses in mock mode when no API key is configured", "ONNX model download fallback", "Git command fallback when git binary absent"]
   },
   "limitations": [
     "No multi-tenant authentication or workspace access control",
     "No persistence database (relies on flat JSON files)",
     "No model or cost-aware LLM provider routing",
     "Estimated token and dollar savings rather than provider billing reconciliation",
-    "No automated LLM response quality scoring engine (evals)",
+    "Token estimator is a local heuristic, not a BPE tokenizer",
+    "Local/synthetic validation corpus and deterministic quality checks do not establish downstream LLM answer quality or universal savings",
     "Requires local Node.js environment or container setup"
   ],
   "known_issues": [
-    "CLI execution in sub-shell environments subject to OS-level child process permission flags"
+    "CLI execution in sub-shell environments is subject to OS-level child process permission flags"
   ],
-  "tokenistt_integration": {
-    "currentIntegrationStatus": "NOT INTEGRATED (Standalone Local Tool)",
-    "architectureMismatch": "Tokenist is a local context compression layer; Tokenistt FinOps is a centralized cloud gateway with organization multi-tenancy, credit ledgers, and API key management.",
-    "gap": "Tokenist currently lacks HTTP authorization headers, tenant ID context propagation, and ledger sync webhooks."
+  "finops_integration": {
+    "currentIntegrationStatus": "NOT INTEGRATED (standalone local tool)",
+    "architectureMismatch": "Shanaxon is a local context compression layer; centralized FinOps gateways add organization multi-tenancy, credit ledgers, and API key management.",
+    "gap": "Shanaxon currently lacks HTTP authorization headers, tenant ID context propagation, and ledger sync webhooks."
   },
   "recommended_integration_point": {
-    "location": "Tokenistt FinOps Gateway Middleware (Pre-Provider Ingress)",
-    "pipeline": "Client App -> Tokenistt Gateway Auth & Org Policy Check -> Tokenist AST Compression & Context Optimizers -> LLM Provider -> Transaction Ledger & Billing"
+    "location": "FinOps Gateway Middleware (pre-provider ingress)",
+    "pipeline": "Client App -> Gateway Auth & Org Policy Check -> Shanaxon AST Compression & Context Optimizers -> LLM Provider -> Transaction Ledger & Billing"
   },
   "minimum_required_changes": {
     "mustHave": [
-      "Add HTTP Middleware authentication adapter for Tokenistt JWT/API Key validation",
-      "Tenant-isolate cache keys by appending tenantId and orgId prefix to .tokenist/cache.json keys",
-      "Export telemetry ledger events directly to Tokenistt FinOps Postgres transaction ledger"
+      "Add HTTP middleware authentication adapter for gateway JWT/API key validation",
+      "Tenant-isolate cache keys by prefixing tenantId/orgId into .shanaxon/cache.json keys",
+      "Export telemetry ledger events directly to the FinOps transaction ledger"
     ],
     "shouldHave": [
-      "Integrate Tokenistt Gateway model pricing table dynamically instead of static PRICING_MAP",
-      "Expose Tokenist compression tools via REST API endpoint in Tokenistt Gateway"
+      "Sync gateway model pricing dynamically instead of relying only on the local pricing registry",
+      "Expose Shanaxon compression tools via a REST API endpoint in the gateway"
     ],
     "niceToHave": [
       "A/B quality evaluation feedback loop between compressed prompts and LLM completion accuracy"

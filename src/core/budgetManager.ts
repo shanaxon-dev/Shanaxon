@@ -25,7 +25,7 @@ export interface BudgetEnforceOptions {
 }
 
 /**
- * Estimates BPE tokens using language-aware Tokenizer.
+ * Estimates tokens using Shanaxon's language-aware heuristic Tokenizer.
  */
 export function estimateTokens(text: string, filePath?: string): number {
   return Tokenizer.countTokens(text, filePath);

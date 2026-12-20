@@ -1,13 +1,13 @@
 # Incremental Implementation Phase Roadmap (phase.md)
-## Project Name: Tokenist — Open-Source Local Token Optimizer Layer
-## Version: 4.0.0 — Distribution, Intelligence & Enterprise Edition
-## Date: July 14, 2026
+## Project Name: Shanaxon — Open-Source Local Context Optimization Layer
+## Version: 6.1.1
+## Note: Historical roadmap log. Current implementation details and honest validation limits are documented in `architecture.md`, `OPTIMIZER_TECHNICAL_HANDOFF.md`, and `V6_1_CLAIM_EVIDENCE_MATRIX.md`.
 
 ---
 
 ## 1. Roadmap Overview & Philosophy
 
-Tokenist is built on a **严格零成本 (Strictly Zero-Cost) Mandate** — every library, model, and dependency is 100% free and open-source. No cloud APIs. No hidden costs.
+Shanaxon is built on a **严格零成本 (Strictly Zero-Cost) Mandate** — every library, model, and dependency is 100% free and open-source. No cloud APIs. No hidden costs.
 
 This roadmap evolves through **12 sequential phases**, each independently testable and shippable. Phases 1–9 are **complete and production-verified**. Phases 10–12 represent the roadmap to enterprise-grade adoption and the finest developer tool in its category.
 
@@ -26,8 +26,8 @@ This roadmap evolves through **12 sequential phases**, each independently testab
 ### ✅ Phase 2: Core AST Extraction Engine [COMPLETED]
 *   **Task 2.1:** Installed `web-tree-sitter@0.20.8` + `tree-sitter-wasms` — bypasses Windows C++/Python build failures entirely.
 *   **Task 2.2:** Built `src/core/parser.ts` — `CodeCompressionEngine` with 3 compression profiles.
-*   **Task 2.3:** Verified via `src/core/verify_parser.ts` — **84.72% line reduction** in aggressive tier.
-*   **Outcome:** Production-grade AST parser delivering 60–90% token reduction.
+*   **Task 2.3:** Verified via `src/core/verify_parser.ts` (fixture line-reduction check on the verification sample).
+*   **Outcome:** AST parser with tiered compression; savings vary by file and are measured per file rather than claimed as a universal percentage.
 
 ---
 
@@ -43,13 +43,13 @@ This roadmap evolves through **12 sequential phases**, each independently testab
 *   **Task 4.1:** Built `src/middleware/historyPruner.ts` — sliding window, stack trace collapse, terminal dump replacement.
 *   **Task 4.2:** Built `src/middleware/promptRouter.ts` — keyword-based write-intent detection + raw code swapping.
 *   **Task 4.3:** Verified via `src/core/verify_middleware.ts` — all pruning and routing tests passed.
-*   **Outcome:** Multi-turn conversation context kept tight across long development sessions.
+*   **Outcome:** Multi-turn conversation pruning/routing helpers verified by local tests.
 
 ---
 
 ### ✅ Phase 5: E2E Integration & Production Compile [COMPLETED]
 *   **Task 5.1:** Fixed strict TypeScript type annotations. Added `"jsx": "react"`. Built via `npm run build`.
-*   **Task 5.2:** Ran all compiled verification scripts — **100% pass rate**.
+*   **Task 5.2:** Ran compiled verification scripts available at that phase.
 *   **Task 5.3:** Cleaned debug artifacts. Verified production `dist/` layout.
 *   **Outcome:** Clean production build with zero TypeScript errors.
 
@@ -67,7 +67,7 @@ This roadmap evolves through **12 sequential phases**, each independently testab
 ---
 
 ### ✅ Phase 7: Token Budget Manager & Incremental Caching [COMPLETED]
-*   **Task 7.1:** Built `src/core/budgetManager.ts` — BPE heuristic + greedy tier escalation.
+*   **Task 7.1:** Built `src/core/budgetManager.ts` — local heuristic token estimator + greedy tier escalation.
 *   **Task 7.2:** Built `src/core/importGraph.ts` — AST-based import dependency tracker.
 *   **Task 7.3:** Updated `promptRouter.ts` to inject 1-hop dependency signatures on edit intents.
 *   **Task 7.4:** Built `src/core/cache.ts` — in-memory LRU cache with mtime invalidation.
@@ -78,7 +78,7 @@ This roadmap evolves through **12 sequential phases**, each independently testab
 ---
 
 ### ✅ Phase 8: Embedding Semantic Ranker & Telemetry Dashboard [COMPLETED]
-*   **Task 8.1:** Installed `@xenova/transformers` (ONNX runtime, Apache 2.0).
+*   **Task 8.1:** Added optional lazy `@xenova/transformers` ONNX embedding path with lexical fallback when the package is absent.
 *   **Task 8.2:** Built `src/core/embeddingRanker.ts` — `all-MiniLM-L6-v2` local CPU inference.
 *   **Task 8.3:** Integrated ranker into server tool handlers with `semanticQuery` parameter.
 *   **Task 8.4:** Built `src/telemetry/metricsCollector.ts` — JSON ledger logging.
@@ -91,7 +91,7 @@ This roadmap evolves through **12 sequential phases**, each independently testab
 ---
 
 ### ✅ Phase 9: Production Hardening & Developer Experience [COMPLETED]
-*   **Task 9.1:** Built `src/core/configLoader.ts` — loads and validates `.tokenist.json` config.
+*   **Task 9.1:** Built `src/core/configLoader.ts` — loads and validates `.shanaxon.json` config.
 *   **Task 9.2:** Enhanced `src/core/cache.ts` — disk-persistent LRU with debounced JSON flush.
 *   **Task 9.3:** Enhanced `src/core/workspaceIndexer.ts` — parallel `Promise.all` crawling.
 *   **Task 9.4:** Added inline per-call savings summary to every `read_optimized_file` response.
@@ -106,15 +106,15 @@ This roadmap evolves through **12 sequential phases**, each independently testab
 ---
 
 ### 🔴 Phase 10: Distribution, Adoption & Developer Intelligence [NEXT]
-*Objective: Make Tokenist the tool that developers discover organically, install in 60 seconds, and never remove. Remove every friction point between discovery and first value.*
+*Objective: Make Shanaxon the tool that developers discover organically, install in 60 seconds, and never remove. Remove every friction point between discovery and first value.*
 
-#### Task 10.1: npm Package Publication & `npx tokenist init` Wizard [CRITICAL]
-*   Publish `tokenist` to npm registry under the `tokenist` package name.
-*   Implement an interactive `npx tokenist init` setup wizard:
+#### Task 10.1: npm Package Publication & `npx shanaxon init` Wizard [CRITICAL]
+*   Publish `shanaxon` to npm registry under the `shanaxon` package name.
+*   Implement an interactive `npx shanaxon init` setup wizard:
     - *"Which IDE are you using? (Claude Desktop / Cursor / Windsurf / VS Code)"*
     - *"What's your primary language? (TypeScript / Python / Go / Mixed)"*
     - *"What's your typical context budget? (8K / 32K / 200K)"*
-    - Generates a perfect `.tokenist.json` + prints the exact MCP JSON block to paste into the IDE
+    - Generates a perfect `.shanaxon.json` + prints the exact MCP JSON block to paste into the IDE
     - Runs a self-test and confirms the server is responding correctly
 *   **Why Critical:** Installation should be a single command. Every step beyond that loses developers.
 
@@ -133,7 +133,7 @@ This roadmap evolves through **12 sequential phases**, each independently testab
     Est. Cost Saved (Sonnet)   : ~$0.28
     Est. Monthly Savings       : ~$8.40 (at current session rate)
     ```
-*   Configurable via `.tokenist.json` → `"pricingModel": "claude-sonnet-4"`.
+*   Configurable via `.shanaxon.json` → `"pricingModel": "claude-sonnet-4"`.
 *   **Why Critical:** Developers don't feel tokens. They feel dollars. This single addition makes the tool's value visible and shareable.
 
 #### Task 10.3: Git-Aware Compression Tiers (`src/core/gitAwareTier.ts`) [HIGH]
@@ -151,12 +151,12 @@ This roadmap evolves through **12 sequential phases**, each independently testab
 *   Support glob patterns: `"alwaysInclude": ["src/types/**", "src/api/contracts.ts"]`.
 *   **Why Important:** Developers have mental models of which files are "always relevant." Pinning lets them encode that knowledge once and forget about it.
 
-#### Task 10.5: VS Code Extension (`tokenist-vscode/`) [HIGH — Viral Feature]
+#### Task 10.5: VS Code Extension (`shanaxon-vscode/`) [HIGH — Viral Feature]
 *   Build a lightweight VS Code extension (separate package within the monorepo).
 *   Sidebar panel showing real-time session stats:
     ```
     ┌───────────────────────────────┐
-    │  ⚡ Tokenist Active            │
+    │  ⚡ Shanaxon Active            │
     │  Session tokens saved: 94K    │
     │  This file: 847 tokens (81%)  │
     │  Est. cost saved: $0.28       │
@@ -168,17 +168,17 @@ This roadmap evolves through **12 sequential phases**, each independently testab
 *   **Why Important:** Makes the tool visible. An invisible tool gets uninstalled. A VS Code extension with a live savings counter is the single most viral feature possible — developers screenshot it and share it.
 
 #### Task 10.6: Environment Variable Config Override [HIGH — Enterprise Blocker]
-*   All `.tokenist.json` fields must be overridable via `TOKENIST_*` environment variables:
+*   All `.shanaxon.json` fields must be overridable via `SHANAXON_*` environment variables:
     ```bash
-    TOKENIST_DEFAULT_TIER=aggressive
-    TOKENIST_MAX_BUDGET=8000
-    TOKENIST_CACHE_PATH=/shared/cache/tokenist.json
-    TOKENIST_SHOW_INLINE_SUMMARY=true
-    TOKENIST_PRICING_MODEL=gpt-4o
+    SHANAXON_DEFAULT_TIER=aggressive
+    SHANAXON_MAX_BUDGET=8000
+    SHANAXON_CACHE_PATH=/shared/cache/shanaxon.json
+    SHANAXON_SHOW_INLINE_SUMMARY=true
+    SHANAXON_PRICING_MODEL=gpt-4o
     ```
-*   ENV vars take priority over `.tokenist.json` which takes priority over defaults.
+*   ENV vars take priority over `.shanaxon.json` which takes priority over defaults.
 *   Load ENV overrides in `src/core/configLoader.ts` after reading the file.
-*   **Why Critical for Enterprise:** Docker containers, CI/CD pipelines, and remote dev environments cannot use `.tokenist.json` files. This is a hard blocker for enterprise deployment.
+*   **Why Critical for Enterprise:** Docker containers, CI/CD pipelines, and remote dev environments cannot use `.shanaxon.json` files. This is a hard blocker for enterprise deployment.
 
 #### Task 10.7: End-to-End Verification Suite (`src/core/verify_phase10.ts`) [HIGH]
 *   Tests all new Phase 10 features:
@@ -191,11 +191,11 @@ This roadmap evolves through **12 sequential phases**, each independently testab
 ---
 
 ### 🟡 Phase 11: Enterprise Features & Team Collaboration [PLANNED]
-*Objective: Give enterprise teams the visibility, deployment flexibility, and audit tooling they need to adopt Tokenist at scale.*
+*Objective: Give enterprise teams the visibility, deployment flexibility, and audit tooling they need to adopt Shanaxon at scale.*
 
 #### Task 11.1: Team Analytics Web Dashboard (`src/dashboard/`)
 *   A zero-dependency, single-file HTML + embedded JS dashboard served at `http://localhost:3333`.
-*   Launched via `npx tokenist dashboard`.
+*   Launched via `npx shanaxon dashboard`.
 *   Shows:
     - Team-wide token savings per day (line chart, pure SVG)
     - Per-file breakdown table sorted by most savings
@@ -209,11 +209,11 @@ This roadmap evolves through **12 sequential phases**, each independently testab
 *   Base image: `node:20-alpine` (minimal surface area).
 *   ENV-only configuration (no config file needed inside container).
 *   Supports mounting workspace volume: `-v /path/to/project:/workspace`.
-*   Publish to Docker Hub as `tokenist/tokenist:latest`.
+*   Publish to Docker Hub as `shanaxon/shanaxon:latest`.
 *   **Why Critical:** Enterprise teams deploy shared MCP servers in containers. Without Docker support, enterprise adoption is blocked.
 
 #### Task 11.3: Audit Log Export (`src/cli/export.ts`)
-*   `npx tokenist export --format csv --from 2026-07-01 --to 2026-07-31` command.
+*   `npx shanaxon export --format csv --from 2026-07-01 --to 2026-07-31` command.
 *   Generates a structured CSV or JSON report with:
     - Per-file token savings data
     - Compression tier used
@@ -223,58 +223,58 @@ This roadmap evolves through **12 sequential phases**, each independently testab
 *   **Why Important:** Enterprise procurement teams require audit trails and exportable usage data for compliance and budgeting.
 
 #### Task 11.4: Shared Cache Server Mode (`src/cache/sharedCacheServer.ts`)
-*   When `"cacheMode": "shared"` in config, Tokenist reads/writes from a network path or shared NFS mount.
-*   Team members point to the same `TOKENIST_CACHE_PATH=/mnt/shared/tokenist_cache.json`.
+*   When `"cacheMode": "shared"` in config, Shanaxon reads/writes from a network path or shared NFS mount.
+*   Team members point to the same `SHANAXON_CACHE_PATH=/mnt/shared/shanaxon_cache.json`.
 *   One team member runs `reindex_workspace` → results instantly available to all team members.
 *   **Why Important:** 10 developers on the same codebase shouldn't each re-parse every file independently. Shared cache reduces team-wide compute by 90%.
 
 #### Task 11.5: Slack / Teams Webhook Integration (`src/telemetry/webhookReporter.ts`)
-*   Configure a Slack/Teams webhook URL in `.tokenist.json`:
+*   Configure a Slack/Teams webhook URL in `.shanaxon.json`:
     ```json
     { "webhook": { "url": "https://hooks.slack.com/...", "schedule": "weekly" } }
     ```
 *   Automatically sends a weekly message:
     ```
-    📊 Tokenist Weekly Report — Your team saved 1.2M tokens this week!
+    📊 Shanaxon Weekly Report — Your team saved 1.2M tokens this week!
     Cost saved: ~$3.60 | Top file: src/api/handler.ts (91.3% reduction)
     ```
-*   **Why Important:** Makes the tool visible to team leads and managers. This is how Tokenist spreads virally through organizations.
+*   **Why Important:** Makes the tool visible to team leads and managers. This is how Shanaxon spreads virally through organizations.
 
 ---
 
 ### 🟡 Phase 12: Intelligence, Self-Tuning & Advanced Features [PLANNED]
-*Objective: Make Tokenist the smartest context optimizer in existence — one that learns from usage and requires zero manual tuning.*
+*Objective: Make Shanaxon the smartest context optimizer in existence — one that learns from usage and requires zero manual tuning.*
 
 #### Task 12.1: Usage Pattern Learning (`src/core/usageTracker.ts`)
 *   Track which files are read most frequently across sessions.
 *   Automatically promote most-accessed files to `normal` tier (always keep in full detail).
 *   Automatically demote files not accessed in 14+ days to `aggressive` tier.
 *   No configuration required — the tool tunes itself based on your real workflow.
-*   **Why Important:** The best tool is the one that gets smarter the more you use it. This creates compounding value and makes Tokenist sticky.
+*   **Why Important:** The best tool is the one that gets smarter the more you use it. This creates compounding value and makes Shanaxon sticky.
 
 #### Task 12.2: Project Type Auto-Detection (`src/core/projectDetector.ts`)
 *   Detect project type from `package.json`, `go.mod`, `Cargo.toml`, `pyproject.toml`, `pom.xml`, etc.
-*   Auto-suggest optimized `.tokenist.json` configuration:
+*   Auto-suggest optimized `.shanaxon.json` configuration:
     - Next.js project → exclude `*.stories.tsx`, `*.test.tsx`, `public/**`
     - Go microservice → exclude `vendor/**`, `*_test.go`
     - Python ML project → exclude `__pycache__`, `*.ipynb`, `.venv/**`
-*   `npx tokenist init` uses this detector to pre-fill the setup wizard.
+*   `npx shanaxon init` uses this detector to pre-fill the setup wizard.
 *   **Why Important:** Zero-config experience for common project types. Most developers shouldn't need to write any configuration.
 
 #### Task 12.3: Compression Tier Auto-Tuning (`src/core/tierTuner.ts`)
 *   Track which tier produces the best LLM outcomes per file type.
 *   If a developer frequently edits a file after reading its aggressive-tier version, auto-promote it to normal.
 *   Works by correlating `reindex_workspace` reads → `read_optimized_file` writes → subsequent edits.
-*   **Why Important:** The current tier system is static. Auto-tuning means Tokenist gets better at predicting which files need more detail — without any user intervention.
+*   **Why Important:** The current tier system is static. Auto-tuning means Shanaxon gets better at predicting which files need more detail — without any user intervention.
 
 #### Task 12.4: Context Diff Mode (`src/core/diffContext.ts`)
 *   New MCP tool: `get_file_diff_context` — instead of sending the full file, sends only the changed sections + surrounding 10-line context window.
 *   Ideal for code review sessions where the LLM only needs to understand recent changes.
 *   Token reduction for diff-based queries: 90-95%.
-*   **Why Important:** Most AI code review sessions are reviewing diffs, not entire files. This single tool makes Tokenist indispensable for PR review workflows.
+*   **Why Important:** Most AI code review sessions are reviewing diffs, not entire files. This single tool makes Shanaxon indispensable for PR review workflows.
 
 #### Task 12.5: Multi-Workspace Support (`src/core/workspaceManager.ts`)
-*   Single Tokenist server instance can manage multiple workspace roots simultaneously.
+*   Single Shanaxon server instance can manage multiple workspace roots simultaneously.
 *   Developers working on microservices monorepos can query files across multiple services.
 *   Config: `"workspaces": ["./service-a", "./service-b", "../shared-types"]`.
 *   **Why Important:** Enterprise developers often work across multiple related repositories. Single-workspace limitation is a frustration for monorepo and polyrepo teams.
