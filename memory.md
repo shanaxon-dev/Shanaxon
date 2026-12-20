@@ -20,6 +20,7 @@ enforcement + tight/invalid budget handling) are implemented on branch
 - Deterministic suite: `npm run verify:benchmark` / `run_benchmark` (50 scenarios)
 - Offline local-corpus validation: `npm run validate`
 - Provider experiment harness: `npm run validate:real` (mock mode when no API key is configured)
+- CI: `.github/workflows/ci.yml` runs build, real MCP stdio E2E, workspace benchmark, and offline local-corpus validation on `main` pushes and pull requests
 
 ## Recent Changes
 
