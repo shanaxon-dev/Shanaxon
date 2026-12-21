@@ -15,16 +15,124 @@ export class ImportGraph {
   // Map of absolute filePath -> Set of absolute imported filePaths
   private graph = new Map<string, Set<string>>();
   private parser: Parser;
+  // Workspace files are used to resolve bare Python modules and package-relative
+  // imports whose target is not adjacent to the importing file.
+  private workspaceFiles: string[] = [];
+  private workspaceFileKeys = new Set<string>();
 
   constructor(parser: Parser) {
     this.parser = parser;
   }
 
   /**
-   * Clears the dependency graph.
+   * Registers the indexed workspace files so bare module imports (for example
+   * `from compare_baselines import ...`) can be resolved by unique path suffix.
+   */
+  setWorkspaceFiles(files: string[]): void {
+    this.workspaceFiles = Array.from(new Set(files.map((file) => path.resolve(file))));
+    this.workspaceFileKeys = new Set(this.workspaceFiles.map((file) => this.normalizeKey(file)));
+  }
+
+  /**
+   * Clears the dependency graph and the workspace file registry.
    */
   clear() {
     this.graph.clear();
+    this.workspaceFiles = [];
+    this.workspaceFileKeys.clear();
+  }
+
+  private normalizeKey(filePath: string): string {
+    const normalized = path.resolve(filePath).replace(/\\/g, '/');
+    return process.platform === 'win32' ? normalized.toLowerCase() : normalized;
+  }
+
+  private async fileExists(candidate: string): Promise<boolean> {
+    try {
+      const stat = await fs.stat(candidate);
+      return stat.isFile();
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Resolves a Python module specifier to one or more workspace files.
+   * Handles absolute (`pkg.mod`), explicit relative (`..pkg.mod`), and
+   * package-relative (`from . import helper`) forms. When a bare module is not
+   * adjacent to the importing file, a unique workspace path suffix is used.
+   */
+  private async resolvePythonModule(moduleName: string, fileDir: string): Promise<string[]> {
+    if (!moduleName || moduleName === '__future__') return [];
+
+    const leadingDots = (moduleName.match(/^\.+/) || [''])[0].length;
+    let baseDir = fileDir;
+    let rest = moduleName;
+
+    if (leadingDots > 0) {
+      rest = moduleName.slice(leadingDots);
+      // One leading dot means the current package directory (the importing
+      // file's directory); each additional dot walks up one package level.
+      for (let i = 1; i < leadingDots; i++) {
+        baseDir = path.dirname(baseDir);
+      }
+    }
+
+    const candidates: string[] = [];
+    const restPath = rest.replace(/\./g, '/');
+
+    if (restPath) {
+      candidates.push(path.resolve(baseDir, `${restPath}.py`));
+      candidates.push(path.resolve(baseDir, restPath, '__init__.py'));
+    }
+
+    for (const candidate of candidates) {
+      if (await this.fileExists(candidate)) {
+        return [candidate];
+      }
+    }
+
+    const workspaceMatch = this.findWorkspacePythonModule(rest || moduleName);
+    return workspaceMatch ? [workspaceMatch] : [];
+  }
+
+  /**
+   * Finds a workspace Python file for a dotted module by unique path suffix,
+   * then by unique basename. Ambiguous matches are intentionally ignored to
+   * avoid inventing dependencies in monorepos.
+   */
+  private findWorkspacePythonModule(moduleName: string): string | null {
+    const segments = moduleName.split('.').filter(Boolean);
+    if (segments.length === 0) return null;
+
+    const dottedPath = segments.join('/');
+    const suffixFile = `/${dottedPath}.py`;
+    const suffixInit = `/${dottedPath}/__init__.py`;
+    const keySuffixFile = process.platform === 'win32' ? suffixFile.toLowerCase() : suffixFile;
+    const keySuffixInit = process.platform === 'win32' ? suffixInit.toLowerCase() : suffixInit;
+
+    const suffixMatches = this.workspaceFiles.filter((file) => {
+      const key = this.normalizeKey(file);
+      return key.endsWith(keySuffixFile) || key.endsWith(keySuffixInit);
+    });
+    if (suffixMatches.length === 1) return suffixMatches[0];
+    if (suffixMatches.length > 1) return null;
+
+    const baseName = segments[segments.length - 1];
+    const normalizedBase = process.platform === 'win32' ? baseName.toLowerCase() : baseName;
+    const baseMatches = this.workspaceFiles.filter((file) => {
+      const parsed = path.parse(file);
+      const fileName = process.platform === 'win32' ? parsed.name.toLowerCase() : parsed.name;
+      if (fileName === normalizedBase) return true;
+      if (parsed.name === '__init__') {
+        const dirName = path.basename(parsed.dir);
+        const normalizedDir = process.platform === 'win32' ? dirName.toLowerCase() : dirName;
+        return normalizedDir === normalizedBase;
+      }
+      return false;
+    });
+
+    return baseMatches.length === 1 ? baseMatches[0] : null;
   }
 
   /**
@@ -44,16 +152,62 @@ export class ImportGraph {
 
     const imports = new Set<string>();
     const fileDir = path.dirname(absPath);
+    const isPython =
+      path.extname(filePath).toLowerCase() === '.py' ||
+      (langInfo.grammarName || '').toLowerCase().includes('python');
 
     const traverse = (node: Parser.SyntaxNode) => {
       const type = node.type;
 
       if (type === 'import_statement') {
+        if (isPython) {
+          for (let i = 0; i < node.childCount; i++) {
+            const child = node.child(i)!;
+            if (child.type === 'dotted_name') {
+              imports.add(child.text);
+            } else if (child.type === 'aliased_import') {
+              const moduleNode = child.child(0);
+              if (moduleNode) imports.add(moduleNode.text);
+            }
+          }
+        } else {
+          for (let i = 0; i < node.childCount; i++) {
+            const child = node.child(i)!;
+            if (child.type === 'string') {
+              const rawPath = child.text.replace(/['"]/g, '');
+              imports.add(rawPath);
+            }
+          }
+        }
+      } else if (isPython && type === 'import_from_statement') {
+        let moduleName = '';
+        const importedNames: string[] = [];
+
         for (let i = 0; i < node.childCount; i++) {
           const child = node.child(i)!;
-          if (child.type === 'string') {
-            const rawPath = child.text.replace(/['"]/g, '');
-            imports.add(rawPath);
+          if (child.type === 'relative_import') {
+            moduleName = child.text;
+          } else if (child.type === 'dotted_name') {
+            if (!moduleName) {
+              moduleName = child.text;
+            } else {
+              importedNames.push(child.text);
+            }
+          } else if (child.type === 'aliased_import') {
+            const nameNode = child.child(0);
+            if (nameNode) importedNames.push(nameNode.text);
+          }
+        }
+
+        if (moduleName && moduleName !== '__future__') {
+          imports.add(moduleName);
+        }
+
+        // `from . import helper, other` imports modules from the current
+        // package, so each imported name is a potential module target.
+        if (/^\.+$/.test(moduleName)) {
+          for (const importedName of importedNames) {
+            imports.add(`${moduleName}${importedName}`);
           }
         }
       } else if (type === 'call_expression') {
@@ -81,6 +235,14 @@ export class ImportGraph {
     const possibleExtensions = ['.ts', '.tsx', '.js', '.jsx', '.py', '.go', '.rs'];
 
     for (const rawPath of imports) {
+      if (isPython) {
+        const pythonMatches = await this.resolvePythonModule(rawPath, fileDir);
+        for (const match of pythonMatches) {
+          resolvedImports.add(path.resolve(match));
+        }
+        continue;
+      }
+
       if (!rawPath.startsWith('.')) continue;
 
       const resolvedBase = path.resolve(fileDir, rawPath);
@@ -101,14 +263,9 @@ export class ImportGraph {
       }
 
       for (const candidate of candidates) {
-        try {
-          const stat = await fs.stat(candidate);
-          if (stat.isFile()) {
-            resolvedImports.add(path.resolve(candidate));
-            break;
-          }
-        } catch {
-          // Candidate does not exist; try the next extension.
+        if (await this.fileExists(candidate)) {
+          resolvedImports.add(path.resolve(candidate));
+          break;
         }
       }
     }

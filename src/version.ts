@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-const FALLBACK_VERSION = '6.1.2';
+const FALLBACK_VERSION = '6.1.3';
 
 /**
  * Reads the package version from the repository/package root so the MCP server

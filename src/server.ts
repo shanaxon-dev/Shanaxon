@@ -1039,8 +1039,20 @@ export class McpCompressionServer {
             );
           } catch {}
 
+          const zeroSavingsHint =
+            finalTier === 'normal' && finalRawTokens > 0 && finalRawTokens >= finalCompTokens
+              ? `\n\n[Shanaxon] normal tier is lossless and produced no token savings for this dense file. Use compressionTier "medium" only if omitting implementation details is acceptable; keep "normal" for edits.`
+              : '';
+          let responseText = renderedResponse.text;
+          if (zeroSavingsHint) {
+            const hintTokens = estimateTokens(zeroSavingsHint);
+            if (maxBudget === undefined || renderedResponse.totalTokens + hintTokens <= maxBudget) {
+              responseText += zeroSavingsHint;
+            }
+          }
+
           return {
-            content: [{ type: 'text', text: renderedResponse.text }],
+            content: [{ type: 'text', text: responseText }],
           };
         }
 
@@ -1061,6 +1073,7 @@ export class McpCompressionServer {
           const matchedFiles = await indexer.indexWorkspace('.');
           const importGraph = await this.getImportGraph();
           importGraph.clear();
+          importGraph.setWorkspaceFiles(matchedFiles);
 
           for (const file of matchedFiles) {
             try {
@@ -1196,6 +1209,7 @@ export class McpCompressionServer {
           importGraph.clear();
           const indexer = new WorkspaceIndexer(activeWorkspaceRoot);
           const matchedFiles = await indexer.indexWorkspace('.');
+          importGraph.setWorkspaceFiles(matchedFiles);
           
           for (const file of matchedFiles) {
             try {
@@ -1476,6 +1490,7 @@ export class McpCompressionServer {
 
     const importGraph = await this.getImportGraph();
     importGraph.clear();
+    importGraph.setWorkspaceFiles(matchedFiles);
 
     const fileInputs: { filePath: string; code: string }[] = [];
 

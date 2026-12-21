@@ -13,10 +13,11 @@ import * as fs from 'fs';
 import { promises as fsp } from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { execFileSync } from 'child_process';
+import { execFileSync, spawnSync } from 'child_process';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { Tokenizer } from './tokenizer';
+import { estimateTokens } from './budgetManager';
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 const SERVER_ENTRY = path.resolve(REPO_ROOT, 'dist', 'index.js');
@@ -1037,6 +1038,22 @@ function runGit(args: string[], cwd: string): string {
   return execFileSync('git', args, { cwd, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }).toString();
 }
 
+function runCli(args: string[], cwd: string): { status: number; stdout: string; stderr: string } {
+  const result = spawnSync(process.execPath, [SERVER_ENTRY, ...args], {
+    cwd,
+    env: {
+      ...getSafeEnv(),
+      SHANAXON_ECONOMICS_ENABLED: 'true',
+    },
+    encoding: 'utf-8',
+  });
+  return {
+    status: result.status ?? 1,
+    stdout: result.stdout || '',
+    stderr: result.stderr || '',
+  };
+}
+
 async function createDirSymlink(target: string, linkPath: string): Promise<boolean> {
   try {
     if (process.platform === 'win32') {
@@ -1104,7 +1121,16 @@ async function main(): Promise<void> {
       ['src/edge/unicode.ts', SAMPLE_UNICODE],
       ['src/edge/empty.ts', ''],
       ['src/edge/large.ts', SAMPLE_LARGE],
+      ['src/edge/dense.py', 'VALUE = 1\ndef double(x):\n    return x * 2\n'],
       ['src/diffSample.ts', SAMPLE_DIFF],
+      [
+        'tools/report/compare_baselines.py',
+        '"""Baseline comparison helpers."""\nimport json\nfrom statistics import mean\n\ndef compare(left, right):\n    return mean(left) - mean(right)\n',
+      ],
+      [
+        'tools/tests/test_compare_baselines.py',
+        'import sys\nfrom pathlib import Path\nsys.path.insert(0, str(Path(__file__).resolve().parents[1] / "report"))\nfrom compare_baselines import compare\n\ndef test_compare():\n    assert compare([1, 2], [0, 0]) == 1.5\n',
+      ],
       ...MULTI_LANGUAGE_SAMPLES.map((sample) => [sample.relPath, sample.content] as [string, string]),
     ];
 
@@ -1450,6 +1476,19 @@ async function main(): Promise<void> {
         readNormal.text.includes('export function calculateOrderTotal') &&
         extractMarkerHashes(readNormal.text).length === 0,
       failed(readNormal) ? errorText(readNormal).slice(0, 140) : ''
+    );
+
+    const denseRead = await callToolSafe(client, 'read_optimized_file', {
+      filePath: 'src/edge/dense.py',
+      compressionTier: 'normal',
+    });
+    check(
+      'read_optimized_file explains expected zero savings for dense files in normal tier',
+      !failed(denseRead) &&
+        denseRead.text.includes('produced no token savings') &&
+        denseRead.text.includes('compressionTier "medium"') &&
+        denseRead.text.includes('VALUE = 1'),
+      failed(denseRead) ? errorText(denseRead).slice(0, 160) : ''
     );
 
     const readMedium = await callToolSafe(client, 'read_optimized_file', {
@@ -1891,6 +1930,20 @@ async function main(): Promise<void> {
         ? errorText(savingsReport).slice(0, 140)
         : `reported=${reportedCountMatch ? reportedCountMatch[1] : 'missing'}, ledger=${ledgerRecords.length}`
     );
+    const recentMatch = savingsReport.text.match(/Recent Operations \(latest (\d+) of (\d+)\):\n([\s\S]*?)\n=====/);
+    const recentRowLines = recentMatch ? recentMatch[3].split('\n').filter((line) => line.trim().length > 0) : [];
+    check(
+      'get_token_savings_report lists a recent per-operation breakdown with tier, tokens, savings, and latency',
+      !!recentMatch &&
+        Number(recentMatch[1]) <= 10 &&
+        Number(recentMatch[1]) > 0 &&
+        Number(recentMatch[2]) === ledgerRecords.length &&
+        recentRowLines.length === Number(recentMatch[1]) &&
+        recentRowLines.every((line) =>
+          /(?:normal|medium|aggressive) \| [\d,]+→[\d,]+ tokens \| [\d.-]+% saved \| -?[\d,]+ saved \| \d+ms/.test(line)
+        ),
+      recentMatch ? `recent=${recentMatch[1]}/${recentMatch[2]}` : 'recent section missing'
+    );
 
     // compress_output: JSON, log, terminal, stack trace
     const jsonPayload = JSON.stringify({
@@ -2112,6 +2165,19 @@ async function main(): Promise<void> {
         oneHopBlast.text.includes('src/billing/invoice.ts') &&
         !/Hop 1:[\s\S]*calculator\.ts/.test(oneHopBlast.text.split('REVERSE DEPENDENCIES')[0]),
       failed(oneHopBlast) ? errorText(oneHopBlast).slice(0, 160) : `total=${oneHopTotal ? oneHopTotal[1] : 'missing'}`
+    );
+
+    const pythonBlast = await callToolSafe(client, 'get_blast_radius', {
+      filePath: 'tools/report/compare_baselines.py',
+      maxHops: 2,
+    });
+    const pythonReverse = pythonBlast.text.split('REVERSE DEPENDENCIES')[1] || '';
+    check(
+      'get_blast_radius resolves Python bare-module imports for reverse dependencies',
+      !failed(pythonBlast) &&
+        pythonBlast.text.includes('Total Affected Files : 1') &&
+        /Hop 1:[\s\S]*tools\/tests\/test_compare_baselines\.py/.test(pythonReverse),
+      failed(pythonBlast) ? errorText(pythonBlast).slice(0, 160) : `reverse=${pythonReverse.slice(0, 140)}`
     );
 
     // ---------------------------------------------------------------------
@@ -2545,6 +2611,173 @@ async function main(): Promise<void> {
       finalTools.tools.length === 22,
       `count=${finalTools.tools.length}`
     );
+
+    // ---------------------------------------------------------------------
+    // 15. Standalone CLI workflows (no MCP client required)
+    // ---------------------------------------------------------------------
+    const cliWorkspace = await fsp.mkdtemp(path.join(os.tmpdir(), 'shanaxon-cli-verify-'));
+    try {
+      await fsp.writeFile(
+        path.join(cliWorkspace, '.shanaxon.json'),
+        JSON.stringify(
+          {
+            defaultTier: 'medium',
+            activeModel: 'claude-3-5-haiku',
+            pricingModel: 'claude-3-5-haiku',
+          },
+          null,
+          2
+        )
+      );
+      await fsp.mkdir(path.join(cliWorkspace, 'src'), { recursive: true });
+      await fsp.writeFile(path.join(cliWorkspace, 'src', 'service.ts'), SAMPLE_CALCULATOR, 'utf-8');
+      await fsp.writeFile(path.join(cliWorkspace, '.env'), 'CLI_SECRET_LEAK_MARKER=1\n', 'utf-8');
+      await fsp.mkdir(path.join(cliWorkspace, 'tools', 'report'), { recursive: true });
+      await fsp.mkdir(path.join(cliWorkspace, 'tools', 'tests'), { recursive: true });
+      await fsp.writeFile(
+        path.join(cliWorkspace, 'tools', 'report', 'compare_baselines.py'),
+        '"""Baseline helpers."""\nfrom statistics import mean\n\ndef compare(a, b):\n    return mean(a) - mean(b)\n',
+        'utf-8'
+      );
+      await fsp.writeFile(
+        path.join(cliWorkspace, 'tools', 'tests', 'test_compare_baselines.py'),
+        'import sys\nfrom pathlib import Path\nsys.path.insert(0, str(Path(__file__).resolve().parents[1] / "report"))\nfrom compare_baselines import compare\n',
+        'utf-8'
+      );
+
+      const cliHelp = runCli(['--help'], cliWorkspace);
+      check(
+        'CLI help documents standalone read/map/pack/impact/restore/report commands',
+        cliHelp.status === 0 &&
+          ['read <file>', 'map [dir]', 'pack <paths...>', 'impact <file>', 'restore <hash>', 'report [--last N]'].every(
+            (text) => cliHelp.stdout.includes(text)
+          ),
+        cliHelp.status === 0 ? '' : cliHelp.stderr.slice(0, 140)
+      );
+
+      const cliRead = runCli(['read', 'src/service.ts', '--tier', 'medium', '--json'], cliWorkspace);
+      const cliReadJson = parseJson<any>(cliRead.stdout);
+      const cliReadHash = typeof cliReadJson?.content === 'string'
+        ? cliReadJson.content.match(/\[shanaxon:retrieve hash=([a-f0-9]{8})\]/)?.[1] || ''
+        : '';
+      check(
+        'CLI read compresses a file, emits a retrievable marker, and reports JSON metadata',
+        cliRead.status === 0 &&
+          !!cliReadJson &&
+          cliReadJson.command === 'read' &&
+          cliReadJson.rawTokens > cliReadJson.compressedTokens &&
+          cliReadJson.content.includes('export function calculateOrderTotal') &&
+          !!cliReadHash,
+        cliRead.status === 0
+          ? `tokens=${cliReadJson?.rawTokens}→${cliReadJson?.compressedTokens}, hash=${cliReadHash || 'missing'}`
+          : cliRead.stderr.slice(0, 180)
+      );
+
+      const cliRestore = runCli(['restore', cliReadHash, '--json'], cliWorkspace);
+      const cliRestoreJson = parseJson<any>(cliRestore.stdout);
+      check(
+        'CLI restore round-trips the original file from a retrieve marker hash',
+        cliRestore.status === 0 && !!cliRestoreJson && cliRestoreJson.content === SAMPLE_CALCULATOR,
+        cliRestore.status === 0 ? `file=${cliRestoreJson?.file}` : cliRestore.stderr.slice(0, 180)
+      );
+
+      const cliReadBudget = runCli(
+        ['read', 'src/service.ts', '--tier', 'medium', '--budget', '80', '--out', 'budgeted.txt'],
+        cliWorkspace
+      );
+      let cliBudgetText = '';
+      try {
+        cliBudgetText = await fsp.readFile(path.join(cliWorkspace, 'budgeted.txt'), 'utf-8');
+      } catch {}
+      check(
+        'CLI read enforces --budget and writes inside the workspace with --out',
+        cliReadBudget.status === 0 &&
+          cliBudgetText.length > 0 &&
+          estimateTokens(cliBudgetText) <= 80 &&
+          cliReadBudget.stdout.includes('Wrote budgeted.txt'),
+        cliReadBudget.status === 0
+          ? `tokens=${estimateTokens(cliBudgetText)}/80`
+          : cliReadBudget.stderr.slice(0, 180)
+      );
+
+      const cliMap = runCli(['map', 'src', '--tier', 'medium', '--budget', '900', '--json'], cliWorkspace);
+      const cliMapJson = parseJson<any>(cliMap.stdout);
+      check(
+        'CLI map produces a compressed directory map within budget',
+        cliMap.status === 0 &&
+          !!cliMapJson &&
+          cliMapJson.command === 'map' &&
+          Array.isArray(cliMapJson.files) &&
+          cliMapJson.files.some((f: any) => f.file === 'src/service.ts') &&
+          cliMapJson.files.every((f: any) => f.content.includes('[shanaxon:retrieve') || f.tier === 'normal'),
+        cliMap.status === 0
+          ? `files=${cliMapJson?.files?.length ?? 0}, omitted=${cliMapJson?.omitted?.length ?? 0}`
+          : cliMap.stderr.slice(0, 180)
+      );
+
+      const cliPack = runCli(['pack', 'src', '--tier', 'normal', '--out', 'packed.txt'], cliWorkspace);
+      let cliPackedText = '';
+      try {
+        cliPackedText = await fsp.readFile(path.join(cliWorkspace, 'packed.txt'), 'utf-8');
+      } catch {}
+      check(
+        'CLI pack bundles files into one compressed context file',
+        cliPack.status === 0 &&
+          cliPackedText.includes('Shanaxon Pack:') &&
+          cliPackedText.includes('File: src/service.ts'),
+        cliPack.status === 0 ? `chars=${cliPackedText.length}` : cliPack.stderr.slice(0, 180)
+      );
+
+      const cliImpact = runCli(
+        ['impact', 'tools/report/compare_baselines.py', '--json'],
+        cliWorkspace
+      );
+      const cliImpactJson = parseJson<any>(cliImpact.stdout);
+      check(
+        'CLI impact resolves Python bare-module reverse dependencies',
+        cliImpact.status === 0 &&
+          !!cliImpactJson &&
+          Array.isArray(cliImpactJson.reverseDeps?.['1']) &&
+          cliImpactJson.reverseDeps['1'].includes('tools/tests/test_compare_baselines.py'),
+        cliImpact.status === 0
+          ? `reverse=${JSON.stringify(cliImpactJson?.reverseDeps || {})}`
+          : cliImpact.stderr.slice(0, 180)
+      );
+
+      const cliReport = runCli(['report', '--last', '3', '--json'], cliWorkspace);
+      const cliReportJson = parseJson<any>(cliReport.stdout);
+      check(
+        'CLI report shows a recent per-operation telemetry breakdown',
+        cliReport.status === 0 &&
+          !!cliReportJson &&
+          cliReportJson.command === 'report' &&
+          Array.isArray(cliReportJson.records) &&
+          cliReportJson.records.length > 0 &&
+          cliReportJson.records.length <= 3 &&
+          cliReportJson.summary?.totalCommands === cliReportJson.records.length,
+        cliReport.status === 0
+          ? `records=${cliReportJson?.records?.length ?? 0}`
+          : cliReport.stderr.slice(0, 180)
+      );
+
+      const cliBlockedEnv = runCli(['read', '.env', '--raw'], cliWorkspace);
+      const cliBlockedOut = runCli(['read', 'src/service.ts', '--out', '../escape.txt'], cliWorkspace);
+      const cliMissingFile = runCli(['read', 'src/does-not-exist.ts', '--raw'], cliWorkspace);
+      check(
+        'CLI preserves guardrails for sensitive files, outside output paths, and missing files',
+        cliBlockedEnv.status !== 0 &&
+          /Access denied|sensitive/i.test(cliBlockedEnv.stderr) &&
+          cliBlockedOut.status !== 0 &&
+          /inside the workspace/i.test(cliBlockedOut.stderr) &&
+          cliMissingFile.status !== 0 &&
+          /not found|Access denied/i.test(cliMissingFile.stderr),
+        `env=${cliBlockedEnv.status}, out=${cliBlockedOut.status}, missing=${cliMissingFile.status}`
+      );
+    } finally {
+      try {
+        await fsp.rm(cliWorkspace, { recursive: true, force: true });
+      } catch {}
+    }
   } finally {
     await closeSession(session1);
     await closeSession(session2);
