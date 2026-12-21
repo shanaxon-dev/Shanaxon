@@ -15,7 +15,7 @@ const DEFAULT_ECONOMICS_CONFIG: EconomicsConfig = {
 };
 
 const DEFAULT_CONFIG: WorkspaceConfig = {
-  defaultTier: 'aggressive',
+  defaultTier: 'medium',
   showInlineSummary: true,
   enableSemanticRanking: false,
   gitAwareTiers: false,

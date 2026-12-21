@@ -1194,6 +1194,47 @@ async function main(): Promise<void> {
       `count=${toolNames.length}`
     );
 
+    const toolGuideText = toolList.tools
+      .map((t) => `${t.name}\n${t.description || ''}\n${JSON.stringify(t.inputSchema)}`)
+      .join('\n');
+    const workflowGuidanceChecks: Array<[string, boolean]> = [
+      [
+        'localized workflow guidance',
+        /localized bug fixes/i.test(toolGuideText) &&
+          /localized changes/i.test(toolGuideText) &&
+          /get_blast_radius[\s\S]*get_file_diff_context|For localized bug fixes, start with get_blast_radius/i.test(
+            toolGuideText
+          ),
+      ],
+      ['targeted read guidance', /targeted read/i.test(toolGuideText)],
+      [
+        'map reuse guidance',
+        /Reuse returned maps/i.test(toolGuideText) && /omitted files/i.test(toolGuideText),
+      ],
+      [
+        'safer medium default guidance',
+        /default: medium/i.test(toolGuideText) &&
+          /Default tier is medium/i.test(toolGuideText) &&
+          /Use normal when editing/i.test(toolGuideText),
+      ],
+      [
+        'honest estimate guidance',
+        /local heuristic estimates/i.test(toolGuideText) &&
+          /provider-billed usage/i.test(toolGuideText) &&
+          /verified total conversation-token savings/i.test(toolGuideText),
+      ],
+      [
+        'retrieval guidance',
+        /complete original uncompressed source/i.test(toolGuideText) &&
+          /in-memory hash lookup/i.test(toolGuideText),
+      ],
+    ];
+    check(
+      'tool descriptions guide targeted workflow, map reuse, safer defaults, and honest estimates',
+      workflowGuidanceChecks.every(([, ok]) => ok),
+      workflowGuidanceChecks.filter(([, ok]) => !ok).map(([name]) => name).join(', ')
+    );
+
     // ---------------------------------------------------------------------
     // 2. Malformed / unknown requests remain clean and responsive
     // ---------------------------------------------------------------------
@@ -1721,6 +1762,24 @@ async function main(): Promise<void> {
       );
     }
 
+    const omissionHintMap = await callToolSafe(client, 'fetch_optimized_repository_map', {
+      directoryPath: '.',
+      level: 'medium',
+      maxTokenBudget: 140,
+    });
+    const omissionHintReceipt = parseReceiptFooter(omissionHintMap.text);
+    check(
+      'budget-limited repository map emits actionable omission hint within hard budget',
+      !failed(omissionHintMap) &&
+        Tokenizer.countTokens(omissionHintMap.text) <= 140 &&
+        /narrow directoryPath or raise maxTokenBudget/i.test(omissionHintMap.text) &&
+        /file\(s\) omitted/i.test(omissionHintMap.text) &&
+        (!omissionHintReceipt || omissionHintReceipt.omitted > 0),
+      failed(omissionHintMap)
+        ? errorText(omissionHintMap).slice(0, 140)
+        : `tokens=${Tokenizer.countTokens(omissionHintMap.text)}/140, hint=${/narrow directoryPath or raise maxTokenBudget/i.test(omissionHintMap.text)}`
+    );
+
     const invalidMapBudget = await callToolSafe(client, 'fetch_optimized_repository_map', {
       directoryPath: 'src/billing',
       maxTokenBudget: 0,
@@ -1820,12 +1879,14 @@ async function main(): Promise<void> {
     } catch {}
     const reportedCountMatch = savingsReport.text.match(/Total Intercepted Commands\s*:\s*(\d+)/);
     check(
-      'get_token_savings_report reads awaited telemetry immediately after reads',
+      'get_token_savings_report reads awaited telemetry immediately after reads and labels estimates honestly',
       !failed(savingsReport) &&
         !/NO RECORDS FOUND/i.test(savingsReport.text) &&
         !!reportedCountMatch &&
         Number(reportedCountMatch[1]) === ledgerRecords.length &&
-        ledgerRecords.length >= 12,
+        ledgerRecords.length >= 12 &&
+        /local heuristic estimates/i.test(savingsReport.text) &&
+        /not provider-billed usage/i.test(savingsReport.text),
       failed(savingsReport)
         ? errorText(savingsReport).slice(0, 140)
         : `reported=${reportedCountMatch ? reportedCountMatch[1] : 'missing'}, ledger=${ledgerRecords.length}`
@@ -2345,7 +2406,10 @@ async function main(): Promise<void> {
         contextReceiptRes.text.includes('SHANAXON SESSION FINOPS AUDIT') &&
         contextReceiptRes.text.includes('read_optimized_file') &&
         contextReceiptRes.text.includes('fetch_optimized_repository_map') &&
-        /Total Requests Audited\s*:\s*[1-9]\d*/.test(contextReceiptRes.text),
+        /Total Requests Audited\s*:\s*[1-9]\d*/.test(contextReceiptRes.text) &&
+        /local heuristic estimates/i.test(contextReceiptRes.text) &&
+        /provider-billed usage/i.test(contextReceiptRes.text) &&
+        /verified total conversation-token savings/i.test(contextReceiptRes.text),
       failed(contextReceiptRes) ? errorText(contextReceiptRes).slice(0, 140) : ''
     );
 
@@ -2430,6 +2494,21 @@ async function main(): Promise<void> {
       crossSessionRoundTrips && crossSessionHashes.length >= 8,
       `hashes=${crossSessionHashes.length}`
     );
+
+    if (crossSessionHashes.length > 0) {
+      const timedRetrievalStart = Date.now();
+      const timedRetrieval = await callToolSafe(client2, 'retrieve_original', {
+        hash: crossSessionHashes[0],
+      });
+      const timedRetrievalMs = Date.now() - timedRetrievalStart;
+      check(
+        'retrieve_original completes promptly for a persisted marker',
+        !failed(timedRetrieval) && timedRetrievalMs < 5000,
+        failed(timedRetrieval)
+          ? errorText(timedRetrieval).slice(0, 140)
+          : `ms=${timedRetrievalMs}`
+      );
+    }
 
     const crossMemoryList = await callToolSafe(client2, 'list_critical_memory');
     const crossMemoryEntries = parseJson<any[]>(crossMemoryList.text) || [];

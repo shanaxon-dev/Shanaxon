@@ -23,6 +23,7 @@ import { getGitAwareTier } from './core/gitAwareTier';
 import { WorkspaceManager } from './core/workspaceManager';
 import { UsageTracker } from './core/usageTracker';
 import { getAutoTunedTier } from './core/tierTuner';
+import { getPackageVersion } from './version';
 import { getFileDiffContext } from './core/diffContext';
 import { ImportanceScorer } from './core/importanceScorer';
 import { HybridRanker } from './core/hybridRanker';
@@ -108,7 +109,7 @@ export class McpCompressionServer {
     this.server = new Server(
       {
         name: 'shanaxon-mcp',
-        version: '6.1.1',
+        version: getPackageVersion(),
       },
       {
         capabilities: {
@@ -207,29 +208,29 @@ export class McpCompressionServer {
   }
 
   private setupHandlers() {
-    // 1. List available tools (22 total in v6.1.1)
+    // 1. List available tools (22 total)
     this.server.setRequestHandler(ListToolsRequestSchema, async () => {
       return {
         tools: [
           {
             name: 'fetch_optimized_repository_map',
             description:
-              'Recursively scans a local directory inside workspaces (respecting gitignore rules), compresses all supported files using AST optimization, and returns a unified code map.',
+              'Maps a local directory inside the workspace (respecting gitignore) into a compressed code map with PageRank context ranking. Best for broad exploration when target files are unknown. For localized bug fixes, start with get_blast_radius, get_file_diff_context, and targeted read_optimized_file instead of scanning the whole repository. Reuse returned maps; if the receipt reports omitted files, narrow directoryPath or raise maxTokenBudget rather than repeating the same whole-repository request.',
             inputSchema: {
               type: 'object',
               properties: {
                 directoryPath: {
                   type: 'string',
-                  description: 'The absolute or relative directory path to scan.',
+                  description: 'The directory path to scan. Prefer a specific subdirectory (for example "src/billing") for targeted work instead of "." unless whole-repository exploration is needed.',
                 },
                 level: {
                   type: 'string',
                   enum: ['normal', 'medium', 'aggressive'],
-                  description: 'The default compression tier level (default: aggressive).',
+                  description: 'Compression tier level (default: medium). Use normal to retain full code, medium for exploration, aggressive only when token pressure is high; retrieve omitted details when needed.',
                 },
                 maxTokenBudget: {
                   type: 'number',
-                  description: 'Optional hard maximum token budget for the complete emitted response (minimum 4; measured by the local heuristic tokenizer). Tiers escalate and low-importance files are omitted as needed.',
+                  description: 'Optional hard maximum token budget for the complete emitted response (minimum 4; measured by the local heuristic tokenizer). Tiers escalate and low-importance files are omitted as needed. If files are omitted, narrow directoryPath or raise this budget instead of repeating the same whole-repository map request.',
                 },
                 semanticQuery: {
                   type: 'string',
@@ -246,7 +247,7 @@ export class McpCompressionServer {
           {
             name: 'read_optimized_file',
             description:
-              'Reads and returns the AST-optimized, compressed content of a single local source file (TypeScript, Python, Go, Rust, Java, C#, etc.).',
+              'Reads one local source file as AST-optimized compressed content. Prefer this over whole-repository maps for targeted work. Default tier is medium (keeps signatures/types and emits a reversible marker). Use normal when editing a file or exact control flow matters; use aggressive only for disposable exploration. If compressed output omits details, call retrieve_original with its marker hash.',
             inputSchema: {
               type: 'object',
               properties: {
@@ -257,7 +258,7 @@ export class McpCompressionServer {
                 compressionTier: {
                   type: 'string',
                   enum: ['normal', 'medium', 'aggressive'],
-                  description: 'The compression tier level (default: aggressive).',
+                  description: 'Compression tier level (default: medium). Use normal for precise edits, medium for exploration, aggressive only under high token pressure.',
                 },
                 maxTokenBudget: {
                   type: 'number',
@@ -270,7 +271,7 @@ export class McpCompressionServer {
           {
             name: 'get_file_diff_context',
             description:
-              'Gets uncommitted git changes of a file with surrounding context lines. Often smaller than reading the full file; exact savings depend on diff size and context lines.',
+              'Gets uncommitted staged and unstaged git changes of a file with surrounding context lines. Use this early for localized bug fixes; it is often much smaller than reading or mapping the full repository.',
             inputSchema: {
               type: 'object',
               properties: {
@@ -289,7 +290,7 @@ export class McpCompressionServer {
           {
             name: 'reindex_workspace',
             description:
-              'Pre-indexes workspaces using .gitignore filters to scan all source files, build dependency graph, and cache AST optimizations.',
+              'Pre-indexes workspace source files (respecting .gitignore), builds the import graph, and warms AST caches. Run once per session or after large workspace changes; avoid calling repeatedly for every task.',
             inputSchema: {
               type: 'object',
               properties: {},
@@ -298,7 +299,7 @@ export class McpCompressionServer {
           {
             name: 'get_token_savings_report',
             description:
-              'Generates a formatted console dashboard showing cumulative token savings efficiency rating, cost estimation, and latency statistics.',
+              'Returns the local telemetry dashboard. Token savings and cost figures are local heuristic estimates, not provider-billed usage or verified total conversation-token savings; compare actual client token usage for real-world evaluation.',
             inputSchema: {
               type: 'object',
               properties: {},
@@ -336,7 +337,7 @@ export class McpCompressionServer {
           {
             name: 'retrieve_original',
             description:
-              'Retrieves the original uncompressed content for a given retrieve hash marker. Use when compressed output contains [shanaxon:retrieve hash=<hash>] and you need the full uncompressed source code.',
+              'Retrieves the complete original uncompressed source for a [shanaxon:retrieve hash=...] marker. Use only when compressed output omits exact logic you need. Server-side retrieval is an in-memory hash lookup, but very large original files still produce large responses; prefer normal tier or targeted reads for files you plan to edit.',
             inputSchema: {
               type: 'object',
               properties: {
@@ -411,7 +412,7 @@ export class McpCompressionServer {
           {
             name: 'get_blast_radius',
             description:
-              'Analyzes the full impact chain of changing a file. Returns all files that import it (reverse deps) and all files it imports (forward deps), traversed up to N hops deep. Risk-rated by total affected files.',
+              'Analyzes forward and reverse dependencies up to N hops for a file. Use before fetch_optimized_repository_map for localized changes; typically much cheaper than mapping the whole repository. Risk-rated by total affected files.',
             inputSchema: {
               type: 'object',
               properties: {
@@ -430,7 +431,7 @@ export class McpCompressionServer {
           {
             name: 'get_context_receipt',
             description:
-              'Returns the full session audit trail of all Shanaxon operations: files processed, compression tiers applied, tokens saved, and budget utilization per request.',
+              'Returns the session audit trail of Shanaxon operations: files processed, tiers applied, and budget usage. Token savings are local heuristic estimates, not verified total client conversation-token savings.',
             inputSchema: {
               type: 'object',
               properties: {},
@@ -1894,10 +1895,18 @@ export class McpCompressionServer {
       };
       const formatIncludedBlock = (res: { filePath: string; content: string; tier: string }): string =>
         `\nFile: ${toRelativePosix(activeWorkspaceRoot, res.filePath)} (Allocated Tier: ${res.tier})\n${res.content}`;
-      const formatOmittedSummary = (entries: { filePath: string }[], compact: boolean): string => {
+      const formatOmittedSummary = (
+        entries: { filePath: string }[],
+        mode: 'full' | 'hint' | 'compact'
+      ): string => {
         if (entries.length === 0) return '';
-        if (compact) return `\n[${entries.length} file(s) omitted]`;
-        return `\n[Omitted: ${entries.map((entry) => toRelativePosix(activeWorkspaceRoot, entry.filePath)).join(', ')}]`;
+        if (mode === 'full') {
+          return `\n[Omitted: ${entries.map((entry) => toRelativePosix(activeWorkspaceRoot, entry.filePath)).join(', ')}]`;
+        }
+        if (mode === 'hint') {
+          return `\n[${entries.length} file(s) omitted - narrow directoryPath or raise maxTokenBudget; reuse this map instead of repeating it]`;
+        }
+        return `\n[${entries.length} file(s) omitted]`;
       };
 
       const header = formatMapHeader();
@@ -1943,13 +1952,18 @@ export class McpCompressionServer {
         }
 
         if (omittedEntries.length > 0) {
-          const fullSummary = formatOmittedSummary(omittedEntries, false);
+          const fullSummary = formatOmittedSummary(omittedEntries, 'full');
           if (estimateTokens(body + fullSummary) <= maxTokenBudget) {
             body += fullSummary;
           } else {
-            const compactSummary = formatOmittedSummary(omittedEntries, true);
-            if (estimateTokens(body + compactSummary) <= maxTokenBudget) {
-              body += compactSummary;
+            const hintSummary = formatOmittedSummary(omittedEntries, 'hint');
+            if (estimateTokens(body + hintSummary) <= maxTokenBudget) {
+              body += hintSummary;
+            } else {
+              const compactSummary = formatOmittedSummary(omittedEntries, 'compact');
+              if (estimateTokens(body + compactSummary) <= maxTokenBudget) {
+                body += compactSummary;
+              }
             }
           }
         }

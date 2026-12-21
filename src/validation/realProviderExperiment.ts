@@ -15,6 +15,7 @@ import { DecisionDiagnosticEngine, DecisionDiagnosticReport } from './decisionDi
 import { ProviderValidationReporter } from './providerValidationReporter';
 import { calculateModelCost } from '../intelligence/economicsEngine';
 import { CompressionTier } from '../types';
+import { getPackageVersion } from '../version';
 
 export interface RealProviderTaskResult {
   taskId: string;
@@ -116,7 +117,7 @@ export class RealProviderExperiment {
 
   public async runExperiment(taskCount: number = 50): Promise<RealExperimentAggregateSummary> {
     console.log('===========================================================');
-    console.log('SHANAXON v6.1.1 — PROVIDER EXPERIMENT RUNNER');
+    console.log(`SHANAXON v${getPackageVersion()} — PROVIDER EXPERIMENT RUNNER`);
     console.log(`Provider Mode: ${this.llmClient.isMockMode() ? 'MOCK MODE (No API key set)' : 'REAL LLM API MODE'}`);
     console.log('===========================================================');
 

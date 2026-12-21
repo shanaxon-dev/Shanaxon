@@ -1,18 +1,7 @@
 #!/usr/bin/env node
-import * as fs from 'fs';
-import * as path from 'path';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { McpCompressionServer } from './server';
-
-function readPackageVersion(): string {
-  try {
-    const pkgPath = path.resolve(__dirname, '../package.json');
-    const parsed = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
-    return typeof parsed.version === 'string' ? parsed.version : '6.1.1';
-  } catch {
-    return '6.1.1';
-  }
-}
+import { getPackageVersion } from './version';
 
 function printHelp(version: string): void {
   console.log(`Shanaxon v${version} — Open-Source Local Context Optimization & FinOps MCP Server
@@ -46,12 +35,12 @@ async function main(): Promise<void> {
   const cmd = args[0];
 
   if (cmd === '--version' || cmd === '-v') {
-    console.log(readPackageVersion());
+    console.log(getPackageVersion());
     process.exit(0);
   }
 
   if (cmd === '--help' || cmd === '-h' || cmd === 'help') {
-    printHelp(readPackageVersion());
+    printHelp(getPackageVersion());
     process.exit(0);
   }
 

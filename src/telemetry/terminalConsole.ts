@@ -60,6 +60,7 @@ Minimized Context Cost     : $${compressedCost.toFixed(4)}
 Estimated Cash Saved       : $${usdSaved.toFixed(4)}
 Projected Monthly Savings  : $${projectedMonthlySavings.toFixed(2)} (at 1,000 calls/mo)
 Active Pricing Model       : ${pricingDisplayName}
+Note                       : Token counts are local heuristic estimates, not provider-billed usage or verified total conversation-token savings.
 ===========================================================
 `;
 }

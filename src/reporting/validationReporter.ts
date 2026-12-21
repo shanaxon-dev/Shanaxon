@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { AggregateValidationRunSummary } from '../validation/realWorldBenchmark';
+import { getPackageVersion } from '../version';
 
 /**
  * Generates audit and economic validation markdown reports from local corpus
@@ -17,7 +18,8 @@ export class ValidationReporter {
   public generateAuditReport(summary: AggregateValidationRunSummary): string {
     const reportPath = path.resolve(this.workspaceRoot, 'REAL_WORLD_VALIDATION_AUDIT.md');
 
-    const auditContent = `# SHANAXON v6.1.1 — LOCAL CORPUS VALIDATION AUDIT REPORT
+    const version = getPackageVersion();
+    const auditContent = `# SHANAXON v${version} — LOCAL CORPUS VALIDATION AUDIT REPORT
 
 ## Executive Audit Summary
 
@@ -62,7 +64,7 @@ The separate deterministic component benchmark suite (\`run_benchmark\`) exercis
 > [!NOTE]
 > In this run, **${summary.q2_falseOptimizationCount}** tasks were optimized despite failing the configured deterministic quality floor. This is a local property of the quality gate over the listed corpus, not a guarantee for all possible code or tasks.
 
-*Report compiled by SHANAXON v6.1.1 ValidationReporter on ${summary.runDate}.*
+*Report compiled by SHANAXON v${version} ValidationReporter on ${summary.runDate}.*
 `;
 
     fs.writeFileSync(reportPath, auditContent, 'utf-8');
@@ -72,7 +74,7 @@ The separate deterministic component benchmark suite (\`run_benchmark\`) exercis
   public generateEconomicValidationReport(summary: AggregateValidationRunSummary): string {
     const reportPath = path.resolve(this.workspaceRoot, 'REAL_WORLD_ECONOMIC_VALIDATION.md');
 
-    const economicContent = `# SHANAXON v6.1.1 — LOCAL CORPUS ECONOMIC & QUALITY VALIDATION REPORT
+    const economicContent = `# SHANAXON v${getPackageVersion()} — LOCAL CORPUS ECONOMIC & QUALITY VALIDATION REPORT
 
 ## Executive Summary Table
 

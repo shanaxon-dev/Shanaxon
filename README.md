@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Node.js Version](https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen.svg)](https://nodejs.org/)
 [![MCP Spec](https://img.shields.io/badge/MCP-1.0.0-blue.svg)](https://modelcontextprotocol.io/)
-[![Release](https://img.shields.io/badge/version-6.1.1-blue.svg)](#)
+[![Release](https://img.shields.io/badge/version-6.1.2-blue.svg)](#)
 
 **Shanaxon** is a local Model Context Protocol (MCP) server (`stdio`) and CLI toolkit that sits between AI coding agents (Claude Code, Claude Desktop, Antigravity, Gemini CLI, OpenCode, Kiro, Continue.dev) and your codebase.
 
@@ -33,7 +33,36 @@ If you keep hitting plan limits, rate limits, or context-window ceilings:
 * **Reversible by design**: medium/aggressive outputs include a `[shanaxon:retrieve hash=...]` marker so the agent can call `retrieve_original` at any time to fetch the exact uncompressed source.
 * **Hard budgets**: pass `maxTokenBudget` (or set `SHANAXON_MAX_BUDGET`) to automatically escalate tiers and keep the complete emitted response within the cap. The cap is measured with the same local heuristic tokenizer and includes headers, framing, retrieve markers, omitted placeholders, and the receipt footer when it fits. Under very tight budgets the receipt footer is dropped before files are omitted or reduced to a minimal placeholder. Explicit invalid or too-small budgets (minimum `4` tokens) return an error instead of being ignored.
 * **Unknown models still work**: if your model/plan is not in the pricing registry, Shanaxon falls back to token-savings economics instead of refusing to optimize.
+* **Safe defaults for editing agents**: `medium` is the default compression tier as of v6.1.2. Use `normal` for files you are about to edit or when exact control flow matters, `medium` for general exploration, and `aggressive` only when token pressure is high and you are willing to retrieve omitted details.
 * **Quality gate**: every optimization is scored on API-surface retention, full identifier retention, import/dependency retention, signature-parameter retention, and constraint comments. Unsafe elisions are rejected automatically.
+
+---
+
+## 🤖 Agent Workflow Guidance (Codex, Claude Code, and other MCP agents)
+
+Shanaxon is strongest as a **dependency navigation and reversible targeted-read tool**, not as a reason to map the whole repository for every task.
+
+Recommended workflow:
+
+1. **Localized bug fix or small edit** — start with `get_blast_radius` and `get_file_diff_context`; then call `read_optimized_file` only for the files you will modify or inspect. Use `normal` for files being edited and `medium` for general exploration. Do not call `fetch_optimized_repository_map` on the whole repository unless the relevant files are unknown.
+2. **Unknown area of a large codebase** — call `fetch_optimized_repository_map` on the most specific `directoryPath` you can (for example `src/billing`, not `.`). Reuse the returned map across follow-up questions.
+3. **Budget-limited maps** — if the receipt shows omitted files, the map includes an actionable hint. Narrow `directoryPath` or raise `maxTokenBudget` instead of repeating the same whole-repository request. Do not request the same map twice.
+4. **Missing details** — call `retrieve_original` only when the compressed output omits exact logic you need. It restores the complete file, so very large responses can still be expensive; prefer `normal` tier or targeted reads for files you plan to patch.
+5. **Low token pressure** — `normal` or `medium` avoids extra retrieval calls; `aggressive` trades detail for size and should be an explicit choice.
+
+Suggested `AGENTS.md` / system-prompt snippet for agents using Shanaxon:
+
+```text
+For localized changes, use Shanaxon get_blast_radius + get_file_diff_context + targeted read_optimized_file (normal tier for edited files).
+Map only the relevant directory; reuse existing maps and do not re-request a map because files were omitted.
+If a map omits files, narrow directoryPath or raise maxTokenBudget.
+Use retrieve_original only when exact omitted logic is required.
+Treat Shanaxon savings numbers as local heuristic estimates, not verified total conversation-token savings.
+```
+
+### Measuring Real Savings Honestly
+
+Shanaxon receipts, telemetry, and the savings dashboard report **estimated tokens** from a local char-ratio heuristic tokenizer and configured pricing tables. They measure sizes of emitted tool outputs, **not** your provider invoice and **not** total conversation token consumption (which also includes the agent's own reasoning, retries, map reuse, and retrieval calls). To evaluate real savings, compare actual client/provider token usage for the same task with and without Shanaxon, including any extra tool calls needed after compression.
 
 ---
 
@@ -134,7 +163,7 @@ This creates `.shanaxon.json` with v6.1 intelligence and economics defaults and 
 
 ```json
 {
-  "defaultTier": "aggressive",
+  "defaultTier": "medium",
   "showInlineSummary": true,
   "enableSemanticRanking": false,
   "activeModel": "claude-3-7-sonnet",
@@ -176,8 +205,9 @@ npm install
 npm run build
 npm --prefix vscode-extension run build
 
-# Real MCP stdio E2E (build first; spawns dist/index.js)
+# Real MCP stdio E2E and comprehensive real-world MCP verification (build first; spawns dist/index.js)
 npm run verify:e2e
+npm run verify:real-world
 
 # Deterministic 50-scenario component suite
 npm run verify:benchmark
@@ -201,6 +231,7 @@ npm run validate:real
 - The offline validation corpus consists of local workspace snapshots and self-contained synthetic fixtures; no upstream repositories are cloned or pinned.
 - Quality checks are deterministic AST/structural gates plus an optional local rule-based proxy; no external LLM judge is called and evaluation API cost is $0.
 - Cost figures are local pricing-table estimates including a configurable optimizer overhead rate, not provider invoices.
+- Receipts and dashboards explicitly label counts as local heuristic estimates. Internal receipt savings are not verified reductions in total conversation token consumption; compare actual client/provider usage for real-world measurement.
 
 ---
 
