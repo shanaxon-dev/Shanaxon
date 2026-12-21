@@ -1,6 +1,6 @@
 {
   "name": "shanaxon-mcp",
-  "version": "6.1.2",
+  "version": "6.1.3",
   "description": "Shanaxon: Open-Source Local Context Optimization & FinOps Layer for AI Coding Agents",
   "main": "dist/index.js",
   "bin": {

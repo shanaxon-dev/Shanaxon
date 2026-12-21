@@ -9,11 +9,33 @@ function printHelp(version: string): void {
 Usage:
   shanaxon                         Start the MCP server over stdio (default for IDE/agent clients)
   shanaxon init [--yes | -y]       Generate .shanaxon.json and register workspace MCP configs
+  shanaxon read <file> [options]   Compress one file for an LLM (works without an MCP client)
+  shanaxon map [dir] [options]     Compress a directory map (default: current directory)
+  shanaxon pack <paths...>         Pack files/directories into one compressed context bundle
+  shanaxon impact <file> [--hops N] Show forward/reverse dependency blast radius
+  shanaxon restore <hash>          Restore original source from a [shanaxon:retrieve hash=...] marker
+  shanaxon report [--last N]       Show telemetry savings with recent per-operation breakdown
   shanaxon benchmark               Run AST compression benchmark against ./src in current workspace
   shanaxon export [options]        Export telemetry_ledger.json (--format json|csv --out <file>)
   shanaxon dashboard [--port N]    Start the local web analytics dashboard (default port: 3333)
   shanaxon --version | -v          Print version and exit
   shanaxon --help | -h             Show this help message and exit
+
+Standalone workflow options:
+  --root <dir>                     Run against another repository without changing directory
+  --tier normal|medium|aggressive  Compression tier (default: workspace config, usually medium)
+  --budget <tokens>                Hard cap for emitted output (minimum 4)
+  --out <file>                     Write output inside the workspace ("-" for stdout)
+  --json                           Emit structured JSON
+  --raw                            Emit original uncompressed content
+  --no-footer                      Omit the context receipt footer
+
+Examples:
+  shanaxon read src/billing/calculator.ts --tier normal
+  shanaxon map src --budget 4000 --out context-map.txt
+  shanaxon pack src/a.ts src/b.ts --tier medium
+  shanaxon impact src/billing/calculator.ts --hops 2
+  shanaxon report --last 10
 `);
 }
 
@@ -62,6 +84,12 @@ async function main(): Promise<void> {
     return;
   }
 
+  if (cmd && ['read', 'map', 'pack', 'impact', 'restore', 'report'].includes(cmd)) {
+    const { runWorkflowCommand } = await import('./cli/workflow');
+    await runWorkflowCommand(cmd, args.slice(1));
+    return;
+  }
+
   if (cmd === 'dashboard') {
     const port = parsePortArg(args.slice(1), 3333);
     const { startDashboardServer } = await import('./dashboard/server');
@@ -94,6 +122,10 @@ async function main(): Promise<void> {
 }
 
 main().catch((error) => {
-  console.error('Server crashed with error:', error);
+  const message = error instanceof Error ? error.message : String(error);
+  console.error(message);
+  if (process.env.SHANAXON_DEBUG === '1' && error instanceof Error && error.stack) {
+    console.error(error.stack);
+  }
   process.exit(1);
 });

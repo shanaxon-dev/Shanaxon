@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Node.js Version](https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen.svg)](https://nodejs.org/)
 [![MCP Spec](https://img.shields.io/badge/MCP-1.0.0-blue.svg)](https://modelcontextprotocol.io/)
-[![Release](https://img.shields.io/badge/version-6.1.2-blue.svg)](#)
+[![Release](https://img.shields.io/badge/version-6.1.3-blue.svg)](#)
 
 **Shanaxon** is a local Model Context Protocol (MCP) server (`stdio`) and CLI toolkit that sits between AI coding agents (Claude Code, Claude Desktop, Antigravity, Gemini CLI, OpenCode, Kiro, Continue.dev) and your codebase.
 
@@ -21,6 +21,8 @@ By combining pure-WASM `web-tree-sitter` AST compression, PageRank dependency ce
 * **💰 v6.1 Economic Gate & Unified FinOps**: Preflight abstention (`shouldAttemptOptimization`), Pareto tier selection (`evaluateParetoTradeoff`), and net-savings gating (`evaluateEconomicGate`) backed by a unified `ModelPricingRegistry` and a language-aware heuristic token estimator (`Tokenizer`). Token counts and cost figures are local estimates, not provider-billed usage.
 * **⚡ SHA-256 Content-Hash AST Cache & Hybrid Search**: Persistent `.shanaxon/cache.json` with SHA-256 invalidation plus BM25 ranking (and optional local ONNX `Xenova/all-MiniLM-L6-v2` if `@xenova/transformers` is installed).
 * **🛡️ Workspace Containment & Secret Guardrails**: Enforces lexical + symlink `realpath` containment inside workspace roots and blocks `.env*`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `id_rsa`, `id_ed25519`, `*secret*`, and `*credential*` paths.
+* **💻 Standalone CLI Workflows (v6.1.3)**: `shanaxon read`, `map`, `pack`, `impact`, `restore`, and `report` reuse the same local AST engine, hard budgets, dependency graph, retrieve cache, telemetry, and guardrails without requiring an MCP-enabled editor.
+* **🐍 Python Dependency Resolution**: The import graph resolves Python bare-module imports (for example `from compare_baselines import ...`) by unique workspace path suffix, as well as package-relative imports (`from . import helper`), so `get_blast_radius` and `shanaxon impact` show real reverse dependencies across Python projects.
 
 ---
 
@@ -111,13 +113,58 @@ This creates `.shanaxon.json` with v6.1 intelligence and economics defaults and 
 
 | Command | Description |
 |---|---|
-| `Shanaxon` | Starts the MCP server over `stdio` (default for IDE/agent clients). |
-| `Shanaxon init [--yes \| -y]` | Generates `.shanaxon.json` and registers workspace/IDE MCP configs. |
-| `Shanaxon benchmark` | Benchmarks multi-tier AST compression against `./src` in the current workspace. |
-| `Shanaxon export [--format json\|csv] [--out <file>]` | Exports `telemetry_ledger.json` to JSON or CSV. |
-| `Shanaxon dashboard [--port 3333]` | Starts the local web analytics dashboard (`http://localhost:3333`). |
-| `Shanaxon --version \| -v` | Prints the installed version and exits. |
-| `Shanaxon --help \| -h` | Displays CLI usage help and exits. |
+| `shanaxon` | Starts the MCP server over `stdio` (default for IDE/agent clients). |
+| `shanaxon init [--yes \| -y]` | Generates `.shanaxon.json` and registers workspace/IDE MCP configs. |
+| `shanaxon read <file> [options]` | Compresses one file for an LLM (works without an MCP client). |
+| `shanaxon map [dir] [options]` | Compresses a directory map, ranked by dependency importance (default: current directory). |
+| `shanaxon pack <paths...> [options]` | Packs files or directories into one compressed context bundle. |
+| `shanaxon impact <file> [--hops N] [--json]` | Shows forward and reverse dependency blast radius for a file. |
+| `shanaxon restore <hash> [--out <file>] [--json]` | Restores original source from a `[shanaxon:retrieve hash=...]` marker. |
+| `shanaxon report [--last N] [--json]` | Shows local telemetry savings with a recent per-operation breakdown. |
+| `shanaxon benchmark` | Benchmarks multi-tier AST compression against `./src` in the current workspace. |
+| `shanaxon export [--format json\|csv] [--out <file>]` | Exports `telemetry_ledger.json` to JSON or CSV. |
+| `shanaxon dashboard [--port 3333]` | Starts the local web analytics dashboard (`http://localhost:3333`). |
+| `shanaxon --version \| -v` | Prints the installed version and exits. |
+| `shanaxon --help \| -h` | Displays CLI usage help (including standalone workflows) and exits. |
+
+### 🧰 Standalone CLI Workflows (No MCP-Enabled Editor Needed)
+
+These commands run the same local optimizer directly in your terminal, CI script, or shell alias — useful for editors and tools that do not support MCP:
+
+```bash
+# Compress a single file for pasting into an LLM (prints a context receipt footer)
+npx shanaxon-mcp read src/billing/calculator.ts --tier normal
+
+# Write a budget-limited, ranked repository map to a file inside the workspace
+npx shanaxon-mcp map src --tier medium --budget 4000 --out context-map.txt
+
+# Pack several files or a directory into one compressed context bundle
+npx shanaxon-mcp pack src/billing src/types --tier medium --out bundle.txt
+
+# Inspect dependency blast radius before editing (Python bare imports supported)
+npx shanaxon-mcp impact src/billing/calculator.ts --hops 2 --json
+
+# Restore exact original source from a retrieve marker hash
+npx shanaxon-mcp restore 19bddc51 --out restored.ts
+
+# Show the latest operations with per-file tier, token estimate, savings, and latency
+npx shanaxon-mcp report --last 10
+```
+
+Shared workflow options:
+
+| Option | Description |
+|---|---|
+| `--root <dir>` | Run against another repository without changing directory. |
+| `--tier normal\|medium\|aggressive` | Compression tier (defaults to `.shanaxon.json`, usually `medium`; use `normal` for files you will edit). |
+| `--budget <tokens>` | Hard cap for emitted output (minimum `4`), enforced with the same local heuristic estimator as the MCP tools. |
+| `--out <file>` | Write output inside the workspace (`-` means stdout). Paths outside the workspace or to sensitive files are rejected. |
+| `--json` | Emit structured JSON metadata/content. |
+| `--raw` | Emit original uncompressed content. |
+| `--no-footer` | Omit the context receipt footer. |
+| `--help`, `-h` | Show per-command help. |
+
+**Workspace root & git behavior:** `shanaxon` resolves paths and loads `.shanaxon.json` relative to the current working directory (or `--root <dir>`). Run it from your repository root, or pass `--root`, so containment guardrails accept the intended files. Git-aware tiering (`gitAwareTiers`) and `get_file_diff_context` inspect the repository at that root; outside a git repo they fall back gracefully rather than failing. Telemetry from CLI and MCP sessions shares `telemetry_ledger.json`, and retrieve markers share `.shanaxon/retrieve_cache.json` in the same workspace root.
 
 ---
 
@@ -152,7 +199,7 @@ This creates `.shanaxon.json` with v6.1 intelligence and economics defaults and 
 | `delete_critical_memory` | Deletes a critical memory entry by ID. | `id` |
 | `equalize_context` | Enriches brief prompts with recalled memories, verified file signatures, and context-gap warnings. | `prompt` |
 | `detect_agent_failure` | Detects retry loops, context exhaustion, missing-dependency errors, and conflicting constraints. | `history` |
-| `get_token_savings_report` | Renders an ASCII telemetry ledger summary with `ModelPricingRegistry` cost estimates. | *None* |
+| `get_token_savings_report` | Renders an ASCII telemetry ledger summary with `ModelPricingRegistry` cost estimates and a recent per-operation breakdown. | *None* |
 | `get_context_receipt` | Returns the session audit summary of all file/map context receipts. | *None* |
 | `get_optimization_receipt` | Returns the latest v6.1 `OptimizationReceipt` (tokens, quality score, and net economics). | *None* |
 | `run_benchmark` | Executes the 50-scenario deterministic intelligence & economics benchmark suite. | *None* |
