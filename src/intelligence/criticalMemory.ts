@@ -7,6 +7,38 @@ import { resolveTenantContext } from '../security/tenantIsolation';
 const stateCache = new Map<string, CriticalMemoryState>();
 const writeQueues = new Map<string, Promise<void>>();
 
+const VALID_MEMORY_CATEGORIES: readonly MemoryCategory[] = [
+  'decision',
+  'constraint',
+  'dependency',
+  'architecture',
+  'gotcha'
+];
+const VALID_MEMORY_PRIORITIES = new Set(['high', 'medium', 'low']);
+
+function isValidMemoryEntry(entry: any): entry is MemoryEntry {
+  return (
+    !!entry &&
+    typeof entry === 'object' &&
+    typeof entry.id === 'string' &&
+    entry.id.length > 0 &&
+    typeof entry.title === 'string' &&
+    entry.title.trim().length > 0 &&
+    typeof entry.content === 'string' &&
+    entry.content.trim().length > 0 &&
+    typeof entry.category === 'string' &&
+    (VALID_MEMORY_CATEGORIES as readonly string[]).includes(entry.category)
+  );
+}
+
+function normalizeMemoryEntry(entry: MemoryEntry): MemoryEntry {
+  return {
+    ...entry,
+    priority: VALID_MEMORY_PRIORITIES.has(entry.priority) ? entry.priority : 'medium',
+    tags: Array.isArray(entry.tags) ? entry.tags.filter((tag) => typeof tag === 'string') : [],
+  };
+}
+
 function generateId(): string {
   return `mem_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
 }
@@ -49,8 +81,16 @@ export async function loadMemory(workspaceRoot: string): Promise<CriticalMemoryS
   try {
     const raw = await fs.readFile(filePath, 'utf-8');
     const parsed = JSON.parse(raw) as CriticalMemoryState;
-    stateCache.set(filePath, parsed);
-    return parsed;
+    const sanitized: CriticalMemoryState = {
+      entries: Array.isArray(parsed?.entries)
+        ? parsed.entries.filter(isValidMemoryEntry).map(normalizeMemoryEntry)
+        : [],
+      version: typeof parsed?.version === 'number' ? parsed.version : 1,
+      lastModified:
+        typeof parsed?.lastModified === 'string' ? parsed.lastModified : new Date().toISOString(),
+    };
+    stateCache.set(filePath, sanitized);
+    return sanitized;
   } catch {
     const emptyState: CriticalMemoryState = {
       entries: [],
@@ -93,13 +133,47 @@ export async function storeMemory(
   entry: Omit<MemoryEntry, 'id' | 'createdAt' | 'updatedAt'>,
   workspaceRoot: string
 ): Promise<MemoryEntry> {
+  if (
+    !entry ||
+    typeof entry.category !== 'string' ||
+    !(VALID_MEMORY_CATEGORIES as readonly string[]).includes(entry.category)
+  ) {
+    throw new Error(
+      `Invalid memory category. Expected one of: ${VALID_MEMORY_CATEGORIES.join(', ')}.`
+    );
+  }
+  if (typeof entry.title !== 'string' || entry.title.trim().length === 0) {
+    throw new Error('Memory title must be a non-empty string.');
+  }
+  if (typeof entry.content !== 'string' || entry.content.trim().length === 0) {
+    throw new Error('Memory content must be a non-empty string.');
+  }
+  if (
+    entry.priority !== undefined &&
+    (typeof entry.priority !== 'string' || !VALID_MEMORY_PRIORITIES.has(entry.priority))
+  ) {
+    throw new Error('Invalid memory priority. Expected one of: high, medium, low.');
+  }
+  if (entry.tags !== undefined && (!Array.isArray(entry.tags) || !entry.tags.every((t) => typeof t === 'string'))) {
+    throw new Error('Memory tags must be an array of strings.');
+  }
+
+  const normalizedEntry: Omit<MemoryEntry, 'id' | 'createdAt' | 'updatedAt'> = {
+    ...entry,
+    category: entry.category,
+    title: entry.title.trim(),
+    content: entry.content,
+    priority: entry.priority || 'medium',
+    tags: Array.isArray(entry.tags) ? entry.tags.slice() : [],
+  };
+
   const config = getConfig();
   const tenant = resolveTenantContext(config, workspaceRoot);
   const state = await loadMemory(workspaceRoot);
 
   const now = new Date().toISOString();
   const newEntry: MemoryEntry = {
-    ...entry,
+    ...normalizedEntry,
     id: generateId(),
     createdAt: now,
     updatedAt: now,
@@ -109,7 +183,10 @@ export async function storeMemory(
 
   // Check if duplicate entry (same category, title, and content) exists to update
   const existingIdx = state.entries.findIndex(
-    e => e.category === entry.category && e.title.toLowerCase() === entry.title.toLowerCase() && e.content.toLowerCase() === entry.content.toLowerCase()
+    e =>
+      e.category === normalizedEntry.category &&
+      e.title.toLowerCase() === normalizedEntry.title.toLowerCase() &&
+      e.content.toLowerCase() === normalizedEntry.content.toLowerCase()
   );
 
   if (existingIdx >= 0) {

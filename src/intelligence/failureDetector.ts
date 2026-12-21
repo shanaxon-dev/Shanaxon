@@ -37,13 +37,26 @@ const MISSING_DEP_PATTERNS = [
  */
 export function detectAgentFailure(history: HistoryTurn[]): FailureMitigationAction[] {
   const actions: FailureMitigationAction[] = [];
-  if (!history || history.length < 2) return actions;
+  if (!Array.isArray(history) || history.length < 2) return actions;
 
-  // 1. Check Repetitive Retry Pattern
-  const recentPrompts = history.slice(-4).map(h => h.prompt.trim().toLowerCase());
+  // Tolerate malformed/partial turn objects: only string fields are inspected.
+  const turns = history
+    .filter((turn) => !!turn && typeof turn === 'object')
+    .map((turn) => ({
+      prompt: typeof turn.prompt === 'string' ? turn.prompt : '',
+      response: typeof turn.response === 'string' ? turn.response : '',
+    }));
+
+  if (turns.length < 2) return actions;
+
+  // 1. Check Repetitive Retry Pattern across the whole history (ignoring
+  // non-prompt empty turns) so early loops are not missed in long sessions.
+  const prompts = turns
+    .map((turn) => turn.prompt.trim().toLowerCase())
+    .filter((prompt) => prompt.length > 0);
   let retryCount = 0;
-  for (let i = 1; i < recentPrompts.length; i++) {
-    if (recentPrompts[i] === recentPrompts[i - 1] || recentPrompts[i].includes(recentPrompts[i - 1])) {
+  for (let i = 1; i < prompts.length; i++) {
+    if (prompts[i] === prompts[i - 1] || prompts[i].includes(prompts[i - 1])) {
       retryCount++;
     }
   }
@@ -58,7 +71,10 @@ export function detectAgentFailure(history: HistoryTurn[]): FailureMitigationAct
   }
 
   // 2. Check Context Exhaustion Pattern
-  const totalLength = history.reduce((acc, h) => acc + (h.prompt.length + (h.response?.length || 0)), 0);
+  const totalLength = turns.reduce(
+    (acc, turn) => acc + turn.prompt.length + turn.response.length,
+    0
+  );
   if (totalLength > 150000) {
     actions.push({
       pattern: 'context_exhaustion',
@@ -68,24 +84,27 @@ export function detectAgentFailure(history: HistoryTurn[]): FailureMitigationAct
     });
   }
 
-  // 3. Check Multi-Runtime Missing Dependency Hallucination
-  const lastTurn = history[history.length - 1];
-  if (lastTurn.response) {
-    const matched = MISSING_DEP_PATTERNS.some(pattern => pattern.test(lastTurn.response || ''));
-    if (matched) {
-      actions.push({
-        pattern: 'missing_dependency_hallucination',
-        detectedCount: 1,
-        mitigationApplied: 'Identified missing module / symbol error in last response.',
-        recommendedAction: 'Use get_blast_radius or read_optimized_file to inspect dependency definition.'
-      });
+  // 3. Check Multi-Runtime Missing Dependency Hallucination across all responses
+  let matchedResponses = 0;
+  for (const turn of turns) {
+    if (!turn.response) continue;
+    if (MISSING_DEP_PATTERNS.some((pattern) => pattern.test(turn.response))) {
+      matchedResponses++;
     }
+  }
+  if (matchedResponses > 0) {
+    actions.push({
+      pattern: 'missing_dependency_hallucination',
+      detectedCount: matchedResponses,
+      mitigationApplied: 'Identified missing module / symbol error in agent response history.',
+      recommendedAction: 'Use get_blast_radius or read_optimized_file to inspect dependency definition.'
+    });
   }
 
   // 4. Check Conflicting Constraints
-  const allPromptsText = history.map(h => h.prompt).join(' ');
+  const allPromptsText = turns.map((turn) => turn.prompt).join(' ');
   if (
-    (/must not modify|do not change|never edit/i.test(allPromptsText)) &&
+    (/must not modify|do not change|never edit|cannot change/i.test(allPromptsText)) &&
     (/please update|refactor|modify|change/i.test(allPromptsText))
   ) {
     actions.push({

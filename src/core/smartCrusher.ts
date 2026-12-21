@@ -76,6 +76,12 @@ export class SmartCrusher {
       return 'stacktrace';
     }
 
+    // Check Log before terminal markers: colored/ANSI log lines are still logs
+    // and must retain ERROR/WARN/FATAL lines plus duplicate summaries.
+    if (/(?:INFO|DEBUG|WARN|ERROR|FATAL|TRACE)[\s:]/i.test(input)) {
+      return 'log';
+    }
+
     // Check Terminal Dump
     if (
       input.includes('npm ERR!') ||
@@ -86,11 +92,6 @@ export class SmartCrusher {
       /\x1b\[[0-9;]*m/.test(input)
     ) {
       return 'terminal';
-    }
-
-    // Check Log
-    if (/(?:INFO|DEBUG|WARN|ERROR|FATAL|TRACE)[\s:]/i.test(input)) {
-      return 'log';
     }
 
     return 'unknown';

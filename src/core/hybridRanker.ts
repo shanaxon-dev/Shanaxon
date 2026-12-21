@@ -66,14 +66,26 @@ export class HybridRanker {
     }
     const avgLen = fileContentsMap.size > 0 ? totalLen / fileContentsMap.size : 500;
 
+    const semanticMap = new Map<string, number>();
     for (const item of semanticResults) {
-      const content = fileContentsMap.get(item.filePath) || '';
+      semanticMap.set(item.filePath, Math.max(0, item.score));
+    }
+
+    // When the optional embedding model is unavailable semanticResults may be
+    // empty. Rank the union of both inputs so BM25 fallback still orders files.
+    const allFilePaths = new Set<string>([
+      ...fileContentsMap.keys(),
+      ...semanticResults.map((item) => item.filePath),
+    ]);
+
+    for (const filePath of allFilePaths) {
+      const content = fileContentsMap.get(filePath) || '';
       const bm25 = this.calculateBM25(query, content, avgLen);
-      const semantic = Math.max(0, item.score);
+      const semantic = semanticMap.get(filePath) || 0;
       const hybrid = Math.round((0.6 * semantic + 0.4 * bm25) * 10000) / 10000;
 
       results.push({
-        filePath: item.filePath,
+        filePath,
         hybridScore: hybrid,
         semanticScore: Math.round(semantic * 10000) / 10000,
         bm25Score: Math.round(bm25 * 10000) / 10000
