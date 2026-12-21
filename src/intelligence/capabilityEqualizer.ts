@@ -2,6 +2,7 @@ import { promises as fs } from 'fs';
 import * as path from 'path';
 import { MemoryEntry, TaskProfile } from '../types';
 import { recallMemory } from './criticalMemory';
+import { isSensitiveFile, validatePath } from '../core/guardrails';
 
 export interface EqualizedContextResult {
   originalPrompt: string;
@@ -67,7 +68,25 @@ export async function equalizeContext(
   const verifiedFileContexts: { path: string; summary: string }[] = [];
 
   for (const rawMatch of pathMatches) {
-    const candidatePath = path.isAbsolute(rawMatch) ? rawMatch : path.join(workspaceRoot, rawMatch);
+    const candidatePath = path.isAbsolute(rawMatch)
+      ? path.resolve(rawMatch)
+      : path.resolve(workspaceRoot, rawMatch);
+
+    // Never read or echo sensitive files, parent traversals, or files outside
+    // the active workspace even when the prompt explicitly mentions them.
+    if (isSensitiveFile(rawMatch) || isSensitiveFile(candidatePath)) {
+      warnings.push(`Mentioned file "${rawMatch}" was blocked by Shanaxon security guardrails.`);
+      continue;
+    }
+
+    const allowed = await validatePath(candidatePath, workspaceRoot);
+    if (!allowed) {
+      warnings.push(
+        `Mentioned file "${rawMatch}" is inaccessible, sensitive, or outside the workspace.`
+      );
+      continue;
+    }
+
     try {
       const stats = await fs.stat(candidatePath);
       if (stats.isFile()) {

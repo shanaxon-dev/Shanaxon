@@ -36,6 +36,9 @@ jobs:
       - name: Real MCP stdio E2E
         run: npm run verify:e2e
 
+      - name: Comprehensive real-world hardening verification
+        run: npm run verify:real-world
+
       - name: Workspace compression benchmark
         run: npm run verify:benchmark
 

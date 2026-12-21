@@ -152,10 +152,13 @@ export class McpCompressionServer {
   }
 
   private async resolveAuthorizedPath(rawPath: string, requireExisting = true): Promise<{ normalizedPath: string; workspaceRoot: string }> {
-    const normalizedPath = normalizePath(rawPath);
-    if (!normalizedPath) {
-      throw new McpError(ErrorCode.InvalidParams, 'Access Denied: Empty path provided.');
+    if (typeof rawPath !== 'string' || rawPath.trim().length === 0) {
+      throw new McpError(ErrorCode.InvalidParams, 'Invalid params: a non-empty path string is required.');
     }
+    // Always normalize to an absolute path. Relative paths are resolved against
+    // the primary workspace so cache keys, retrieve hashes, and receipts stay
+    // stable across sessions regardless of how the caller spelled the path.
+    const normalizedPath = path.resolve(this.workspaceRoot, normalizePath(rawPath));
     if (isSensitiveFile(normalizedPath)) {
       throw new McpError(ErrorCode.InvalidParams, `Access Denied: Sensitive file blocked by Shanaxon guardrails: ${normalizedPath}`);
     }
@@ -612,8 +615,8 @@ export class McpCompressionServer {
 
       try {
         if (name === 'fetch_optimized_repository_map') {
-          const rawDirPath = String(args?.directoryPath);
-          const level = (args?.level as 'normal' | 'medium' | 'aggressive') || config.defaultTier;
+          const rawDirPath = requireStringArg(args, 'directoryPath');
+          const level = ((optionalEnumArg(args, 'level', VALID_TIERS) as 'normal' | 'medium' | 'aggressive') || config.defaultTier);
           const budgetResolution = resolveMaxTokenBudget(args, config.maxTokenBudget);
           if (budgetResolution.error) {
             return {
@@ -622,8 +625,8 @@ export class McpCompressionServer {
             };
           }
           const maxBudget = budgetResolution.value;
-          const semanticQuery = args?.semanticQuery ? String(args.semanticQuery) : undefined;
-          const activePrompt = args?.activePrompt ? String(args.activePrompt) : undefined;
+          const semanticQuery = optionalStringArg(args, 'semanticQuery');
+          const activePrompt = optionalStringArg(args, 'activePrompt');
 
           const { normalizedPath: normalizedDir, workspaceRoot: activeWorkspaceRoot } =
             await this.resolveAuthorizedPath(rawDirPath, true);
@@ -642,9 +645,9 @@ export class McpCompressionServer {
         }
 
         if (name === 'read_optimized_file') {
-          const rawPath = String(args?.filePath);
+          const rawPath = requireStringArg(args, 'filePath');
           const hasExplicitTier = hasExplicitArg(args, 'compressionTier');
-          const tier = (args?.compressionTier as 'normal' | 'medium' | 'aggressive') || config.defaultTier;
+          const tier = ((optionalEnumArg(args, 'compressionTier', VALID_TIERS) as 'normal' | 'medium' | 'aggressive') || config.defaultTier);
           const budgetResolution = resolveMaxTokenBudget(args, config.maxTokenBudget);
           if (budgetResolution.error) {
             return {
@@ -668,7 +671,7 @@ export class McpCompressionServer {
 
           const { workspaceRoot: activeWorkspaceRoot } = await this.resolveAuthorizedPath(normalizedFilePath, true);
 
-          const activePromptStr = args?.activePrompt ? String(args.activePrompt) : undefined;
+          const activePromptStr = optionalStringArg(args, 'activePrompt');
           const qualityFloor = config.economics?.qualityFloor ?? config.qualityGateMinRetention ?? 0.80;
           const taskProfile: TaskProfile = activePromptStr ? classifyTask(activePromptStr) : {
             taskType: 'unknown',
@@ -899,7 +902,7 @@ export class McpCompressionServer {
           // Final response-level budget pass: reserve headers, markers, and the
           // receipt footer, and guarantee the full emitted text respects the cap.
           const rawTokensForReceipt = estimateTokens(fileCode, normalizedFilePath);
-          const relativeFilePath = path.relative(activeWorkspaceRoot, normalizedFilePath) || path.basename(normalizedFilePath);
+          const relativeFilePath = toRelativePosix(activeWorkspaceRoot, normalizedFilePath);
           let finalContent = compressedContent;
           let finalTier = activeTier;
           let includeFooter = includeFooterByDefault;
@@ -1024,9 +1027,16 @@ export class McpCompressionServer {
 
           await this.cache.flushToDisk();
           await this.retrieveCache.flushToDisk();
-          this.metricsCollector
-            .logMetrics(normalizedFilePath, fileCode, compressedContent, activeTier, Math.round(optimizerDurationMs), config.telemetryRotationLimit)
-            .catch(() => {});
+          try {
+            await this.metricsCollector.logMetrics(
+              normalizedFilePath,
+              fileCode,
+              compressedContent,
+              activeTier,
+              Math.round(optimizerDurationMs),
+              config.telemetryRotationLimit
+            );
+          } catch {}
 
           return {
             content: [{ type: 'text', text: renderedResponse.text }],
@@ -1034,8 +1044,8 @@ export class McpCompressionServer {
         }
 
         if (name === 'get_file_diff_context') {
-          const rawPath = String(args?.filePath);
-          const contextLines = args?.contextLines ? Number(args.contextLines) : 10;
+          const rawPath = requireStringArg(args, 'filePath');
+          const contextLines = optionalNonNegativeNumberArg(args, 'contextLines', 10);
           const { normalizedPath: normalizedFilePath, workspaceRoot: activeWorkspaceRoot } =
             await this.resolveAuthorizedPath(rawPath, true);
 
@@ -1082,9 +1092,22 @@ export class McpCompressionServer {
         }
 
         if (name === 'prune_chat_history') {
-          const rawMessages = args?.messages as any[];
-          const maxTurns = args?.maxTurns ? Number(args.maxTurns) : 5;
-          const pruned = pruneHistory(rawMessages || [], maxTurns);
+          const rawMessages = requireArrayArg(args, 'messages') as any[];
+          for (const message of rawMessages) {
+            if (
+              !message ||
+              typeof message !== 'object' ||
+              typeof message.role !== 'string' ||
+              typeof message.content !== 'string'
+            ) {
+              throw new McpError(
+                ErrorCode.InvalidParams,
+                'Invalid params: each "messages" entry requires string "role" and "content" fields.'
+              );
+            }
+          }
+          const maxTurns = Math.floor(optionalPositiveNumberArg(args, 'maxTurns', 5));
+          const pruned = pruneHistory(rawMessages, maxTurns);
           return {
             content: [{ type: 'text', text: JSON.stringify(pruned, null, 2) }],
           };
@@ -1093,7 +1116,7 @@ export class McpCompressionServer {
         // --- HANDLERS FOR NEW SHANAXON v2 TOOLS ---
 
         if (name === 'retrieve_original') {
-          const hash = String(args?.hash);
+          const hash = requireStringArg(args, 'hash');
           const entry = this.retrieveCache.retrieve(hash);
           if (!entry) {
             return {
@@ -1112,7 +1135,7 @@ export class McpCompressionServer {
         }
 
         if (name === 'compress_output') {
-          const rawContent = String(args?.content);
+          const rawContent = requireStringArg(args, 'content');
           const result = this.smartCrusher.crush(rawContent);
           const summary = `[SmartCrusher] Detected: ${result.contentType.toUpperCase()} | ${result.originalTokens} → ${result.crushedTokens} tokens (${result.savingsPct}% saved)`;
           return {
@@ -1121,7 +1144,7 @@ export class McpCompressionServer {
         }
 
         if (name === 'stabilize_prompt') {
-          const rawPrompt = String(args?.prompt);
+          const rawPrompt = requireStringArg(args, 'prompt');
           const result = this.cacheAligner.align(rawPrompt);
           const header = `[CacheAligner] Relocated ${result.dynamicCount} volatile variables. ${result.estimatedCacheSavings}`;
           const formatted = `${header}\n\n--- STABLE PREFIX (KV-Cacheable) ---\n${result.stablePrefix}\n\n--- DYNAMIC VARIABLE SUFFIX ---\n${result.dynamicSuffix}`;
@@ -1131,7 +1154,7 @@ export class McpCompressionServer {
         }
 
         if (name === 'get_terse_system_prompt') {
-          const level = (args?.level as any) || 'compact';
+          const level = (optionalEnumArg(args, 'level', VALID_TERSE_LEVELS) as any) || 'compact';
           const terse = getTersePrompt(level);
           return {
             content: [
@@ -1144,7 +1167,7 @@ export class McpCompressionServer {
         }
 
         if (name === 'compress_mcp_schemas') {
-          const rawSchemas = String(args?.schemas);
+          const rawSchemas = requireStringArg(args, 'schemas');
           let parsed: any[];
           try {
             parsed = JSON.parse(rawSchemas);
@@ -1163,12 +1186,13 @@ export class McpCompressionServer {
         }
 
         if (name === 'get_blast_radius') {
-          const rawPath = String(args?.filePath);
-          const maxHops = args?.maxHops ? Number(args.maxHops) : 3;
+          const rawPath = requireStringArg(args, 'filePath');
+          const maxHops = Math.floor(optionalPositiveNumberArg(args, 'maxHops', 3));
           const { normalizedPath: normalizedFilePath, workspaceRoot: activeWorkspaceRoot } =
             await this.resolveAuthorizedPath(rawPath, true);
 
           const importGraph = await this.getImportGraph();
+          importGraph.clear();
           const indexer = new WorkspaceIndexer(activeWorkspaceRoot);
           const matchedFiles = await indexer.indexWorkspace('.');
           
@@ -1185,7 +1209,7 @@ export class McpCompressionServer {
           lines.push('==================================================');
           lines.push(`SHANAXON MULTI-HOP BLAST RADIUS ANALYSIS`);
           lines.push('==================================================');
-          lines.push(`Target File          : ${path.relative(activeWorkspaceRoot, report.targetFile)}`);
+          lines.push(`Target File          : ${toRelativePosix(activeWorkspaceRoot, report.targetFile)}`);
           lines.push(`Blast Radius Risk    : ${report.riskLevel.toUpperCase()}`);
           lines.push(`Total Affected Files : ${report.totalAffectedFiles}`);
           lines.push('--------------------------------------------------');
@@ -1197,7 +1221,7 @@ export class McpCompressionServer {
             for (const [hop, files] of report.forwardDeps.entries()) {
               lines.push(`  Hop ${hop}:`);
               for (const f of files) {
-                lines.push(`    - ${path.relative(activeWorkspaceRoot, f)}`);
+                lines.push(`    - ${toRelativePosix(activeWorkspaceRoot, f)}`);
               }
             }
           }
@@ -1211,7 +1235,7 @@ export class McpCompressionServer {
             for (const [hop, files] of report.reverseDeps.entries()) {
               lines.push(`  Hop ${hop}:`);
               for (const f of files) {
-                lines.push(`    - ${path.relative(activeWorkspaceRoot, f)}`);
+                lines.push(`    - ${toRelativePosix(activeWorkspaceRoot, f)}`);
               }
             }
           }
@@ -1232,8 +1256,8 @@ export class McpCompressionServer {
         // --- v6.1 CONTEXT INTELLIGENCE TOOL HANDLERS ---
 
         if (name === 'analyze_task') {
-          const prompt = String(args?.prompt);
-          const modelName = args?.modelName ? String(args.modelName) : config.activeModel;
+          const prompt = requireStringArg(args, 'prompt');
+          const modelName = optionalStringArg(args, 'modelName') || config.activeModel;
           const taskProfile = classifyTask(prompt);
           const modelPolicy = getModelPolicy(modelName);
 
@@ -1248,11 +1272,20 @@ export class McpCompressionServer {
         }
 
         if (name === 'store_critical_memory') {
-          const category = args?.category as any;
-          const title = String(args?.title);
-          const content = String(args?.content);
-          const priority = (args?.priority as any) || 'medium';
-          const tags = Array.isArray(args?.tags) ? args.tags.map(String) : [];
+          const category = requireEnumArg(args, 'category', VALID_MEMORY_CATEGORIES) as any;
+          const title = requireStringArg(args, 'title');
+          const content = requireStringArg(args, 'content');
+          const priority = ((optionalEnumArg(args, 'priority', VALID_PRIORITIES) as any) || 'medium');
+          const rawTags = args?.tags;
+          if (rawTags !== undefined && rawTags !== null) {
+            if (!Array.isArray(rawTags) || !rawTags.every((tag: any) => typeof tag === 'string')) {
+              throw new McpError(
+                ErrorCode.InvalidParams,
+                'Invalid params: "tags" must be an array of strings.'
+              );
+            }
+          }
+          const tags = Array.isArray(rawTags) ? rawTags.slice() : [];
 
           const stored = await storeMemory(
             { category, title, content, priority, tags },
@@ -1264,9 +1297,9 @@ export class McpCompressionServer {
         }
 
         if (name === 'recall_critical_memory') {
-          const query = String(args?.query);
-          const category = args?.category as any;
-          const limit = args?.limit ? Number(args.limit) : 10;
+          const query = requireStringArg(args, 'query');
+          const category = optionalEnumArg(args, 'category', VALID_MEMORY_CATEGORIES) as any;
+          const limit = Math.floor(optionalPositiveNumberArg(args, 'limit', 10));
 
           const memories = await recallMemory(query, this.workspaceRoot, { category, limit });
           return {
@@ -1275,7 +1308,7 @@ export class McpCompressionServer {
         }
 
         if (name === 'list_critical_memory') {
-          const category = args?.category as any;
+          const category = optionalEnumArg(args, 'category', VALID_MEMORY_CATEGORIES) as any;
           const memories = await listMemory(this.workspaceRoot, category);
           return {
             content: [{ type: 'text', text: JSON.stringify(memories, null, 2) }],
@@ -1283,7 +1316,7 @@ export class McpCompressionServer {
         }
 
         if (name === 'delete_critical_memory') {
-          const id = String(args?.id);
+          const id = requireStringArg(args, 'id');
           const success = await deleteMemory(id, this.workspaceRoot);
           if (!success) {
             return {
@@ -1297,7 +1330,7 @@ export class McpCompressionServer {
         }
 
         if (name === 'equalize_context') {
-          const prompt = String(args?.prompt);
+          const prompt = requireStringArg(args, 'prompt');
           const taskProfile = classifyTask(prompt);
           const equalized = await equalizeContext(prompt, this.workspaceRoot, taskProfile);
           return {
@@ -1306,8 +1339,8 @@ export class McpCompressionServer {
         }
 
         if (name === 'detect_agent_failure') {
-          const rawHistory = args?.history as any[];
-          const actions = detectAgentFailure(rawHistory || []);
+          const rawHistory = requireArrayArg(args, 'history') as any[];
+          const actions = detectAgentFailure(rawHistory);
           return {
             content: [{ type: 'text', text: JSON.stringify(actions, null, 2) }],
           };
@@ -1674,7 +1707,7 @@ export class McpCompressionServer {
 
     const formatMapBody = (entries: { filePath: string; content: string; tier: string }[]): string => {
       const lines: string[] = [];
-      lines.push(`Directory Structure Map for: ${path.relative(activeWorkspaceRoot, dirPath) || '.'}`);
+      lines.push(`Directory Structure Map for: ${toRelativePosix(activeWorkspaceRoot, dirPath)}`);
       lines.push(`Requested Tier: ${tier}`);
       if (maxTokenBudget) {
         lines.push(`Max Token Budget: ${maxTokenBudget}`);
@@ -1685,7 +1718,7 @@ export class McpCompressionServer {
       lines.push('==================================================');
 
       for (const res of entries) {
-        const relPath = path.relative(activeWorkspaceRoot, res.filePath);
+        const relPath = toRelativePosix(activeWorkspaceRoot, res.filePath);
         lines.push(`\nFile: ${relPath} (Allocated Tier: ${res.tier})`);
         lines.push('--------------------------------------------------');
         lines.push(res.content);
@@ -1834,71 +1867,48 @@ export class McpCompressionServer {
 
     // Build the complete response (map body + footer) and enforce maxTokenBudget
     // against the emitted response tokens, including headers, blocks, markers,
-    // omitted placeholders, and the receipt footer.
+    // omitted summaries, and the receipt footer.
     let includeMapFooter = includeFooterByDefault;
-    let formattedMapBody = formatMapBody(effectiveResults);
-    let renderedResponse = renderReceiptedResponse(
-      formattedMapBody,
-      receipt,
-      this.receiptGenerator,
-      maxTokenBudget,
-      includeMapFooter
-    );
+    let renderedResponse: { text: string; totalTokens: number; footerIncluded: boolean };
 
-    if (maxTokenBudget !== undefined && renderedResponse.totalTokens > maxTokenBudget) {
-      // Prefer preserving file context over the receipt footer when the ceiling is tight.
-      if (renderedResponse.footerIncluded) {
-        includeMapFooter = false;
-        renderedResponse = renderReceiptedResponse(
-          formattedMapBody,
-          receipt,
-          this.receiptGenerator,
-          maxTokenBudget,
-          false
-        );
-      }
+    if (maxTokenBudget === undefined) {
+      const formattedMapBody = formatMapBody(effectiveResults);
+      renderedResponse = renderReceiptedResponse(
+        formattedMapBody,
+        receipt,
+        this.receiptGenerator,
+        undefined,
+        includeMapFooter
+      );
+    } else {
+      const formatMapHeader = (): string => {
+        const lines: string[] = [];
+        lines.push(`Directory Structure Map for: ${toRelativePosix(activeWorkspaceRoot, dirPath)}`);
+        lines.push(`Requested Tier: ${tier}`);
+        lines.push(`Max Token Budget: ${maxTokenBudget}`);
+        if (semanticQuery) {
+          lines.push(`Semantic Filter: "${semanticQuery}"`);
+        }
+        lines.push('==================================================');
+        return lines.join('\n');
+      };
+      const formatIncludedBlock = (res: { filePath: string; content: string; tier: string }): string =>
+        `\nFile: ${toRelativePosix(activeWorkspaceRoot, res.filePath)} (Allocated Tier: ${res.tier})\n${res.content}`;
+      const formatOmittedSummary = (entries: { filePath: string }[], compact: boolean): string => {
+        if (entries.length === 0) return '';
+        if (compact) return `\n[${entries.length} file(s) omitted]`;
+        return `\n[Omitted: ${entries.map((entry) => toRelativePosix(activeWorkspaceRoot, entry.filePath)).join(', ')}]`;
+      };
 
-      // Hard-budget guarantee after marker injection: omit lowest-importance files
-      // (ties: largest token consumers first) until the emitted response fits.
-      while (renderedResponse.totalTokens > maxTokenBudget) {
-        const dropCandidates = effectiveResults
-          .filter((r) => r.tier !== 'omitted')
-          .sort((a, b) => {
-            const impA = importanceScoresMap.get(a.filePath) ?? importanceScoresMap.get(path.resolve(a.filePath)) ?? 0.5;
-            const impB = importanceScoresMap.get(b.filePath) ?? importanceScoresMap.get(path.resolve(b.filePath)) ?? 0.5;
-            if (impA !== impB) return impA - impB;
-            return estimateTokens(b.content, b.filePath) - estimateTokens(a.content, a.filePath);
-          });
-        const dropCandidate = dropCandidates[0];
-        if (!dropCandidate) break;
-        const target = effectiveResults.find((r) => r.filePath === dropCandidate.filePath);
-        if (!target) break;
-        const relTarget = path.relative(activeWorkspaceRoot, target.filePath) || path.basename(target.filePath);
-        target.content = `[File "${relTarget}" omitted to stay within token budget]`;
-        target.tier = 'omitted';
-        syncMapContextReceipt();
-        formattedMapBody = formatMapBody(effectiveResults);
-        renderedResponse = renderReceiptedResponse(
-          formattedMapBody,
-          receipt,
-          this.receiptGenerator,
-          maxTokenBudget,
-          false
-        );
-      }
-
-      // Last-resort minimal response when even framing/omitted placeholders
-      // cannot fit the ceiling.
-      if (renderedResponse.totalTokens > maxTokenBudget) {
+      const header = formatMapHeader();
+      if (estimateTokens(header) > maxTokenBudget) {
+        // Even the header cannot fit: emit the smallest valid response instead
+        // of malformed truncation.
         for (const res of effectiveResults) {
           res.tier = 'omitted';
           res.content = '[omitted]';
         }
-        receipt.filesIncluded = [];
-        receipt.filesOmitted = effectiveResults.map((r) => r.filePath);
-        receipt.totalRawTokens = 0;
-        receipt.totalCompressedTokens = 0;
-        receipt.totalSavingsPct = 0;
+        syncMapContextReceipt();
         const minimumBody = estimateTokens('[omitted]') <= maxTokenBudget ? '[omitted]' : '';
         renderedResponse = renderReceiptedResponse(
           minimumBody,
@@ -1907,6 +1917,81 @@ export class McpCompressionServer {
           maxTokenBudget,
           false
         );
+      } else {
+        // Preserve the header, then greedily include complete compressed file
+        // blocks that fit. Remaining files are summarized compactly so tight
+        // budgets still produce useful, honest output rather than `[omitted]`.
+        let body = header;
+        const included: typeof effectiveResults = [];
+
+        for (const res of effectiveResults) {
+          if (res.tier === 'omitted') continue;
+          const candidateBody = `${body}${formatIncludedBlock(res)}`;
+          if (estimateTokens(candidateBody) <= maxTokenBudget) {
+            body = candidateBody;
+            included.push(res);
+          }
+        }
+
+        const omittedEntries: typeof effectiveResults = [];
+        for (const res of effectiveResults) {
+          if (!included.includes(res)) {
+            res.tier = 'omitted';
+            res.content = '[omitted]';
+            omittedEntries.push(res);
+          }
+        }
+
+        if (omittedEntries.length > 0) {
+          const fullSummary = formatOmittedSummary(omittedEntries, false);
+          if (estimateTokens(body + fullSummary) <= maxTokenBudget) {
+            body += fullSummary;
+          } else {
+            const compactSummary = formatOmittedSummary(omittedEntries, true);
+            if (estimateTokens(body + compactSummary) <= maxTokenBudget) {
+              body += compactSummary;
+            }
+          }
+        }
+
+        syncMapContextReceipt();
+
+        // Footer stays best-effort; drop it before dropping file context.
+        const withFooter = renderReceiptedResponse(
+          body,
+          receipt,
+          this.receiptGenerator,
+          maxTokenBudget,
+          includeMapFooter
+        );
+        if (withFooter.totalTokens <= maxTokenBudget) {
+          renderedResponse = withFooter;
+        } else {
+          renderedResponse = renderReceiptedResponse(
+            body,
+            receipt,
+            this.receiptGenerator,
+            maxTokenBudget,
+            false
+          );
+        }
+
+        // Last-resort minimal response when framing still cannot fit.
+        if (renderedResponse.totalTokens > maxTokenBudget) {
+          for (const res of effectiveResults) {
+            res.tier = 'omitted';
+            res.content = '[omitted]';
+          }
+          syncMapContextReceipt();
+          const minimumBody = estimateTokens('[omitted]') <= maxTokenBudget ? '[omitted]' : '';
+          renderedResponse = renderReceiptedResponse(
+            minimumBody,
+            receipt,
+            this.receiptGenerator,
+            maxTokenBudget,
+            false
+          );
+        }
       }
     }
 
@@ -1964,9 +2049,16 @@ export class McpCompressionServer {
     for (const res of effectiveResults) {
       if (res.tier !== 'omitted') {
         const inputCode = fileInputs.find((f) => f.filePath === res.filePath)?.code || '';
-        this.metricsCollector
-          .logMetrics(res.filePath, inputCode, res.content, res.tier, Math.round(compressionDurationMs), config.telemetryRotationLimit)
-          .catch(() => {});
+        try {
+          await this.metricsCollector.logMetrics(
+            res.filePath,
+            inputCode,
+            res.content,
+            res.tier,
+            Math.round(compressionDurationMs),
+            config.telemetryRotationLimit
+          );
+        } catch {}
       }
     }
 
@@ -1976,5 +2068,118 @@ export class McpCompressionServer {
 
 function hasExplicitArg(args: Record<string, any> | undefined, argName: string): boolean {
   if (!args) return false;
-  return Object.prototype.hasOwnProperty.call(args, argName) && args[argName] !== undefined;
+  return (
+    Object.prototype.hasOwnProperty.call(args, argName) &&
+    args[argName] !== undefined &&
+    args[argName] !== null &&
+    args[argName] !== ''
+  );
+}
+
+const VALID_TIERS = ['normal', 'medium', 'aggressive'] as const;
+const VALID_MEMORY_CATEGORIES = ['decision', 'constraint', 'dependency', 'architecture', 'gotcha'] as const;
+const VALID_PRIORITIES = ['high', 'medium', 'low'] as const;
+const VALID_TERSE_LEVELS = ['minimal', 'compact', 'standard'] as const;
+
+function requireStringArg(args: Record<string, any> | undefined, argName: string): string {
+  const value = args?.[argName];
+  if (typeof value !== 'string' || value.trim().length === 0) {
+    throw new McpError(
+      ErrorCode.InvalidParams,
+      `Invalid params: "${argName}" must be a non-empty string.`
+    );
+  }
+  return value;
+}
+
+function optionalStringArg(args: Record<string, any> | undefined, argName: string): string | undefined {
+  const value = args?.[argName];
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== 'string') {
+    throw new McpError(ErrorCode.InvalidParams, `Invalid params: "${argName}" must be a string.`);
+  }
+  return value.trim().length > 0 ? value : undefined;
+}
+
+function requireArrayArg(args: Record<string, any> | undefined, argName: string): any[] {
+  const value = args?.[argName];
+  if (!Array.isArray(value)) {
+    throw new McpError(ErrorCode.InvalidParams, `Invalid params: "${argName}" must be an array.`);
+  }
+  return value;
+}
+
+function requireEnumArg(
+  args: Record<string, any> | undefined,
+  argName: string,
+  allowed: readonly string[]
+): string {
+  const value = args?.[argName];
+  if (typeof value !== 'string' || !allowed.includes(value)) {
+    throw new McpError(
+      ErrorCode.InvalidParams,
+      `Invalid params: "${argName}" must be one of: ${allowed.join(', ')}.`
+    );
+  }
+  return value;
+}
+
+function optionalEnumArg(
+  args: Record<string, any> | undefined,
+  argName: string,
+  allowed: readonly string[]
+): string | undefined {
+  const value = args?.[argName];
+  if (value === undefined || value === null || value === '') return undefined;
+  if (typeof value !== 'string' || !allowed.includes(value)) {
+    throw new McpError(
+      ErrorCode.InvalidParams,
+      `Invalid params: "${argName}" must be one of: ${allowed.join(', ')}.`
+    );
+  }
+  return value;
+}
+
+function optionalPositiveNumberArg(
+  args: Record<string, any> | undefined,
+  argName: string,
+  fallback: number
+): number {
+  const value = args?.[argName];
+  if (value === undefined || value === null || value === '') return fallback;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    throw new McpError(
+      ErrorCode.InvalidParams,
+      `Invalid params: "${argName}" must be a positive number.`
+    );
+  }
+  return parsed;
+}
+
+function optionalNonNegativeNumberArg(
+  args: Record<string, any> | undefined,
+  argName: string,
+  fallback: number
+): number {
+  const value = args?.[argName];
+  if (value === undefined || value === null || value === '') return fallback;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    throw new McpError(
+      ErrorCode.InvalidParams,
+      `Invalid params: "${argName}" must be a non-negative number.`
+    );
+  }
+  return parsed;
+}
+
+function toPosixPath(value: string): string {
+  return value.replace(/\\/g, '/');
+}
+
+function toRelativePosix(root: string, targetPath: string): string {
+  const relative = path.relative(root, targetPath);
+  if (!relative) return '.';
+  return toPosixPath(relative);
 }

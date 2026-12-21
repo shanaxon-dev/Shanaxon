@@ -78,26 +78,42 @@ export class ImportGraph {
     traverse(tree.rootNode);
 
     const resolvedImports = new Set<string>();
+    const possibleExtensions = ['.ts', '.tsx', '.js', '.jsx', '.py', '.go', '.rs'];
 
     for (const rawPath of imports) {
-      if (rawPath.startsWith('.')) {
-        const resolvedBase = path.resolve(fileDir, rawPath);
-        const possibleExtensions = ['.ts', '.tsx', '.js', '.jsx', '.py', '.go', '.rs'];
-        const currentExt = path.extname(rawPath).toLowerCase();
+      if (!rawPath.startsWith('.')) continue;
 
-        if (possibleExtensions.includes(currentExt)) {
-          resolvedImports.add(resolvedBase);
-        } else {
-          for (const ext of possibleExtensions) {
-            resolvedImports.add(resolvedBase + ext);
+      const resolvedBase = path.resolve(fileDir, rawPath);
+      const currentExt = path.extname(rawPath).toLowerCase();
+      const candidates: string[] = [];
+
+      if (currentExt && possibleExtensions.includes(currentExt)) {
+        candidates.push(resolvedBase);
+        const withoutExt = resolvedBase.slice(0, -currentExt.length);
+        for (const ext of possibleExtensions) {
+          if (ext !== currentExt) candidates.push(withoutExt + ext);
+        }
+      } else {
+        for (const ext of possibleExtensions) {
+          candidates.push(resolvedBase + ext);
+        }
+        candidates.push(resolvedBase);
+      }
+
+      for (const candidate of candidates) {
+        try {
+          const stat = await fs.stat(candidate);
+          if (stat.isFile()) {
+            resolvedImports.add(path.resolve(candidate));
+            break;
           }
+        } catch {
+          // Candidate does not exist; try the next extension.
         }
       }
     }
 
-    if (resolvedImports.size > 0) {
-      this.graph.set(absPath, resolvedImports);
-    }
+    this.graph.set(absPath, resolvedImports);
   }
 
   /**
