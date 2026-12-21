@@ -93,7 +93,7 @@ export async function runInit(args: string[] = process.argv.slice(2)): Promise<v
   console.log(`Detected project type: ${projectInfo.projectType}`);
   console.log(`Detected platform: ${detectedPlatform.displayName}`);
 
-  let defaultTier = 'aggressive';
+  let defaultTier = 'medium';
   let maxTokenBudget: number | undefined = undefined;
   let showInlineSummary = true;
   let enableSemanticRanking = false;
@@ -108,7 +108,7 @@ export async function runInit(args: string[] = process.argv.slice(2)): Promise<v
       return new Promise((resolve) => rl.question(query, resolve));
     };
 
-    const defaultTierInput = await question("Select default compression tier (normal/medium/aggressive) [aggressive]: ");
+    const defaultTierInput = await question("Select default compression tier (normal/medium/aggressive) [medium]: ");
     if (['normal', 'medium', 'aggressive'].includes(defaultTierInput.trim())) {
       defaultTier = defaultTierInput.trim();
     }

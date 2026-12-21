@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { RealExperimentAggregateSummary } from './realProviderExperiment';
+import { getPackageVersion } from '../version';
 
 export class ProviderValidationReporter {
   private workspaceRoot: string;
@@ -22,7 +23,8 @@ export class ProviderValidationReporter {
 
     const recsList = summary.diagnostic.recommendations.map(r => `- ${r}`).join('\n');
 
-    const mdContent = `# SHANAXON v6.1.1 — PROVIDER VALIDATION REPORT
+    const version = getPackageVersion();
+    const mdContent = `# SHANAXON v${version} — PROVIDER VALIDATION REPORT
 
 ${mockNotice}
 
@@ -91,7 +93,7 @@ ${summary.taskResults
 - Token savings and costs depend on Shanaxon's local heuristic estimator and the configured/estimated optimizer overhead rate.
 - In mock mode no real provider is contacted and the simulated responses cannot establish real-world billing or answer quality.
 
-*Report generated automatically by Shanaxon ProviderValidationReporter v6.1.1 on ${summary.runTimestamp}.*
+*Report generated automatically by Shanaxon ProviderValidationReporter v${version} on ${summary.runTimestamp}.*
 `;
 
     fs.writeFileSync(reportPath, mdContent, 'utf-8');

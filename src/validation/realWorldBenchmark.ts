@@ -5,6 +5,7 @@ import { OptimizerCalibrator } from './optimizerCalibrator';
 import { EconomicValidator, SingleTaskValidationResult } from './economicValidator';
 import { ProviderUsageCapturer } from '../telemetry/providerUsageCapturer';
 import { ValidationReporter } from '../reporting/validationReporter';
+import { getPackageVersion } from '../version';
 
 export interface AggregateValidationRunSummary {
   runDate: string;
@@ -40,7 +41,7 @@ export interface AggregateValidationRunSummary {
 
 export async function runRealWorldValidationBenchmark(workspaceRoot: string): Promise<AggregateValidationRunSummary> {
   console.log('===========================================================');
-  console.log('SHANAXON v6.1.1 — LOCAL CORPUS ECONOMIC & QUALITY VALIDATION');
+  console.log(`SHANAXON v${getPackageVersion()} — LOCAL CORPUS ECONOMIC & QUALITY VALIDATION`);
   console.log('===========================================================');
 
   // 1. Build or Load Local Validation Corpus (workspace snapshots + synthetic fixtures)

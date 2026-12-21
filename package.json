@@ -1,6 +1,6 @@
 {
   "name": "shanaxon-mcp",
-  "version": "6.1.1",
+  "version": "6.1.2",
   "description": "Shanaxon: Open-Source Local Context Optimization & FinOps Layer for AI Coding Agents",
   "main": "dist/index.js",
   "bin": {
@@ -47,11 +47,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Darshitakhanna/Shanaxon.git"
+    "url": "git+https://github.com/shanaxon-dev/Shanaxon.git"
   },
-  "homepage": "https://github.com/Darshitakhanna/Shanaxon#readme",
+  "homepage": "https://github.com/shanaxon-dev/Shanaxon#readme",
   "bugs": {
-    "url": "https://github.com/Darshitakhanna/Shanaxon/issues"
+    "url": "https://github.com/shanaxon-dev/Shanaxon/issues"
   },
   "devDependencies": {
     "@types/node": "^18.19.130",

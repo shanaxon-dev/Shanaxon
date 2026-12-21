@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { getPackageVersion } from '../version';
 
 export interface ResourceMeasurement {
   taskId: string;
@@ -219,7 +220,7 @@ ${summary.measurements
 
 ---
 
-*Report generated automatically by Shanaxon v6.1.1 OptimizerCalibrator.*
+*Report generated automatically by Shanaxon v${getPackageVersion()} OptimizerCalibrator.*
 `;
 
     fs.writeFileSync(reportPath, content, 'utf-8');

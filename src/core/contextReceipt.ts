@@ -132,6 +132,7 @@ export class ContextReceiptGenerator {
     lines.push(`Cumulative Compressed  : ${sessionCompressed.toLocaleString()}`);
     lines.push(`Cumulative Savings     : ${sessionSavingsPct}% tokens saved`);
     lines.push(`Estimated Cost Savings : ~$${dollarsSaved.toFixed(4)} USD (${pricingLabel})`);
+    lines.push('Note: Token counts are local heuristic estimates, not provider-billed usage or verified total conversation-token savings.');
     lines.push('--------------------------------------------------');
     lines.push('Recent Request Log:');
 
