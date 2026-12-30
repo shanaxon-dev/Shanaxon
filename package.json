@@ -1,6 +1,6 @@
 {
   "name": "shanaxon",
-  "version": "6.2.0",
+  "version": "6.2.1",
   "description": "Shanaxon: Open-Source Local Context Optimization & FinOps Layer for AI Coding Agents",
   "main": "dist/index.js",
   "bin": {
