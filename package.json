@@ -1,6 +1,6 @@
 {
   "name": "shanaxon",
-  "version": "6.1.3",
+  "version": "6.2.0",
   "description": "Shanaxon: Open-Source Local Context Optimization & FinOps Layer for AI Coding Agents",
   "main": "dist/index.js",
   "bin": {
@@ -13,8 +13,12 @@
   },
   "files": [
     "dist",
+    "!dist/**/*.test.js",
+    "!dist/**/*.test.d.ts",
     "!dist/core/verify*.js",
+    "!dist/core/copy_assets.js",
     "!dist/core/test_component.js",
+    "!dist/validation/corpusRepair.js",
     "README.md",
     "LICENSE"
   ],
