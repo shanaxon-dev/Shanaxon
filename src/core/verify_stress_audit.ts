@@ -9,7 +9,7 @@ import { enforceBudget, estimateTokens } from './budgetManager';
 import { CodeCompressionEngine } from './parser';
 import { loadConfig, getConfig, resetConfigState } from './configLoader';
 import { getFileDiffContext } from './diffContext';
-import { autoConfigureMcp } from '../cli/init';
+import { writeAgentConfig, getAgentDefinitions, detectInstalledAgents } from '../cli/init';
 
 interface AuditIssue {
   category: 'P0' | 'P1' | 'P2' | 'VSC';
@@ -235,37 +235,42 @@ async function runExtensiveAudit() {
   }
 
   // -------------------------------------------------------------
-  // AUDIT 7: P2.2 - autoConfigureMcp Corrupted JSON Resiliency
+  // AUDIT 7: P2.2 - writeAgentConfig Corrupted JSON Resiliency
   // -------------------------------------------------------------
-  console.log("\n[Audit 7/12] P2.2: Testing autoConfigureMcp with Corrupted Targets...");
+  console.log("\n[Audit 7/12] P2.2: Testing writeAgentConfig with Corrupted Targets...");
   const tempAuditDir = path.resolve(workspaceRoot, '.tokenist/corrupt_audit_test');
   try {
     await fs.mkdir(path.join(tempAuditDir, '.gemini'), { recursive: true });
     // Write invalid corrupted JSON
     await fs.writeFile(path.join(tempAuditDir, '.gemini/mcp.json'), '{ invalid json string ...', 'utf-8');
 
-    const configRes = await autoConfigureMcp(tempAuditDir);
-    const geminiRes = configRes.find(c => c.configPath.includes('mcp.json'));
+    const testAgent = {
+      name: 'gemini-cli',
+      displayName: 'Gemini CLI',
+      configPaths: [path.join(tempAuditDir, '.gemini', 'mcp.json')],
+      mergeKey: 'mcpServers',
+    };
+    const configRes = await writeAgentConfig(testAgent);
 
-    if (!geminiRes || !geminiRes.updated) {
+    if (configRes.status === 'error') {
       issues.push({
         category: 'P2',
-        title: 'AutoConfigureMcp Corrupted JSON Crash',
+        title: 'writeAgentConfig Corrupted JSON Crash',
         severity: 'CRITICAL',
-        detail: 'autoConfigureMcp failed to recover when encountering invalid JSON file.'
+        detail: 'writeAgentConfig failed to recover when encountering invalid JSON file.'
       });
     } else {
       issues.push({
         category: 'P2',
-        title: 'AutoConfigureMcp Corrupted File Recovery',
+        title: 'writeAgentConfig Corrupted File Recovery',
         severity: 'PASS',
-        detail: 'autoConfigureMcp safely overwrote corrupted JSON file with valid schema.'
+        detail: 'writeAgentConfig safely overwrote corrupted JSON file with valid schema.'
       });
     }
   } catch (err: any) {
     issues.push({
       category: 'P2',
-      title: 'AutoConfigureMcp Exception',
+      title: 'writeAgentConfig Exception',
       severity: 'CRITICAL',
       detail: err.message
     });

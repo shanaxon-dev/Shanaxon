@@ -118,8 +118,8 @@ function runClient(): Promise<void> {
           }
         });
         console.log("✓ File read call successful. Text length:", fileResult.content[0].text.length);
-        // Package name is "shanaxon-mcp" — check for the canonical name
-        if (!fileResult.content[0].text.includes('shanaxon-mcp')) {
+        // Package name is now "shanaxon" — check for the canonical name
+        if (!fileResult.content[0].text.includes('shanaxon')) {
           throw new Error("File output doesn't contain expected package.json contents!");
         }
 

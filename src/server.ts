@@ -13,9 +13,10 @@ import { isSensitiveFile, normalizePath } from './core/guardrails';
 import { WorkspaceIndexer } from './core/workspaceIndexer';
 import { AstCache } from './core/cache';
 import { ImportGraph } from './core/importGraph';
+import { ImportGraphCache } from './core/importGraphCache';
 import { enforceBudget, estimateTokens } from './core/budgetManager';
 import { EmbeddingRanker } from './core/embeddingRanker';
-import { MetricsCollector } from './telemetry/metricsCollector';
+import { MetricsCollector, formatSessionSummaryText } from './telemetry/metricsCollector';
 import { renderDashboard } from './telemetry/terminalConsole';
 import { loadConfig, getConfig } from './core/configLoader';
 import { getLanguageInfoForFile } from './core/languageRegistry';
@@ -24,6 +25,7 @@ import { WorkspaceManager } from './core/workspaceManager';
 import { UsageTracker } from './core/usageTracker';
 import { getAutoTunedTier } from './core/tierTuner';
 import { getPackageVersion } from './version';
+import { appendSessionEntry, extractRetrieveHash } from './core/sessionLog';
 import { getFileDiffContext } from './core/diffContext';
 import { ImportanceScorer } from './core/importanceScorer';
 import { HybridRanker } from './core/hybridRanker';
@@ -79,7 +81,6 @@ export class McpCompressionServer {
   public server: Server;
   private engine: CodeCompressionEngine;
   private cache: AstCache;
-  private importGraph: ImportGraph | null = null;
   private embeddingRanker: EmbeddingRanker;
   private metricsCollector: MetricsCollector;
   private workspaceManager!: WorkspaceManager;
@@ -193,12 +194,38 @@ export class McpCompressionServer {
       .catch(() => {});
   }
 
-  private async getImportGraph(): Promise<ImportGraph> {
+  /**
+   * Builds (or returns a cached) ImportGraph for a given workspace root.
+   * Each call that needs an import graph goes through ImportGraphCache, which:
+   *  - Returns the cached graph when it was built within the last 60 seconds.
+   *  - Serialises concurrent builds for the same workspace so only one crawl
+   *    runs at a time, and all concurrent callers share the result.
+   * This eliminates the race where concurrent calls called clear() on a shared
+   * mutable instance and read a partially-built graph.
+   */
+  private async buildImportGraph(
+    workspaceRoot: string,
+    files: string[],
+    forceRebuild = false,
+  ): Promise<ImportGraph> {
     await this.ensureInitialized();
-    if (!this.importGraph) {
-      this.importGraph = new ImportGraph(this.engine.getParser()!);
-    }
-    return this.importGraph;
+    const parser = this.engine.getParser()!;
+    const loadedLanguages = this.engine.getLoadedLanguages();
+
+    return ImportGraphCache.getInstance().getOrBuild(
+      workspaceRoot,
+      parser,
+      async (graph: ImportGraph) => {
+        graph.setWorkspaceFiles(files);
+        for (const file of files) {
+          try {
+            const code = await fs.readFile(file, 'utf-8');
+            await graph.parseFileImports(file, code, loadedLanguages);
+          } catch {}
+        }
+      },
+      forceRebuild,
+    );
   }
 
   private async getEmbeddingRanker(): Promise<EmbeddingRanker> {
@@ -299,7 +326,7 @@ export class McpCompressionServer {
           {
             name: 'get_token_savings_report',
             description:
-              'Returns the local telemetry dashboard. Token savings and cost figures are local heuristic estimates, not provider-billed usage or verified total conversation-token savings; compare actual client token usage for real-world evaluation.',
+              'Returns how many tokens Shanaxon saved this session and an optional cost estimate. Token counts use BPE (cl100k_base) where available, local heuristic estimates as fallback. Token savings and cost figures are not provider-billed usage or verified total conversation-token savings. Cost estimate is shown only when pricingModel is configured in .shanaxon.json and pricing data is current (not stale).',
             inputSchema: {
               type: 'object',
               properties: {},
@@ -775,19 +802,10 @@ export class McpCompressionServer {
               }
             }
 
-            // Re-evaluate quality against the final (possibly budget-adjusted) tier/content.
-            if (activeTier !== 'omitted' && config.enableQualityGate !== false) {
-              const finalGate = evaluateQualityGate(
-                fileCode,
-                compressedContent,
-                taskProfile,
-                activeTier,
-                qualityFloor
-              );
-              qualityPassed = finalGate.passed;
-              qualityScore = finalGate.score;
-              qualityWarnings = Array.from(new Set([...qualityWarnings, ...finalGate.warnings]));
-            }
+            // The authoritative quality result comes from evaluateEconomicDecision,
+            // which already ran the gate for every candidate tier before selection.
+            // enforceBudget also gates quality at each escalation step.
+            // No re-evaluation needed here — use the decision result directly.
 
             // Inject the CCR marker only after the final tier is locked in, so medium/
             // aggressive output is always reversible even when maxTokenBudget escalated it.
@@ -1039,6 +1057,26 @@ export class McpCompressionServer {
             );
           } catch {}
 
+          // Write to session log so `shanaxon last` and `shanaxon verify` work.
+          try {
+            const retrieveHash = extractRetrieveHash(compressedContent);
+            const relPath = path.relative(activeWorkspaceRoot, normalizedFilePath).replace(/\\/g, '/');
+            appendSessionEntry(activeWorkspaceRoot, {
+              filePath: normalizedFilePath,
+              relativePath: relPath,
+              tier: activeTier === 'omitted' ? 'omitted' : activeTier,
+              originalTokens: finalRawTokens,
+              compressedTokens: finalCompTokens,
+              reductionPct: finalRawTokens > 0
+                ? parseFloat((((finalRawTokens - finalCompTokens) / finalRawTokens) * 100).toFixed(1))
+                : 0,
+              qualityScore,
+              qualityPassed,
+              retrieveHash,
+              timestamp: new Date().toISOString(),
+            });
+          } catch {}
+
           const zeroSavingsHint =
             finalTier === 'normal' && finalRawTokens > 0 && finalRawTokens >= finalCompTokens
               ? `\n\n[Shanaxon] normal tier is lossless and produced no token savings for this dense file. Use compressionTier "medium" only if omitting implementation details is acceptable; keep "normal" for edits.`
@@ -1071,14 +1109,15 @@ export class McpCompressionServer {
         if (name === 'reindex_workspace') {
           const indexer = new WorkspaceIndexer(this.workspaceRoot);
           const matchedFiles = await indexer.indexWorkspace('.');
-          const importGraph = await this.getImportGraph();
-          importGraph.clear();
-          importGraph.setWorkspaceFiles(matchedFiles);
+          // Force a rebuild so reindex_workspace always produces a fresh graph
+          // and invalidates the cache for subsequent calls.
+          ImportGraphCache.getInstance().invalidateAll();
+          const importGraph = await this.buildImportGraph(this.workspaceRoot, matchedFiles, true);
 
+          // Compress every file and warm the AST cache.
           for (const file of matchedFiles) {
             try {
               const code = await fs.readFile(file, 'utf-8');
-              await importGraph.parseFileImports(file, code, this.engine.getLoadedLanguages());
               const normal = await this.engine.compress(code, file, 'normal');
               const medium = await this.engine.compress(code, file, 'medium');
               const aggressive = await this.engine.compress(code, file, 'aggressive');
@@ -1092,16 +1131,20 @@ export class McpCompressionServer {
         }
 
         if (name === 'get_token_savings_report') {
-          // Read telemetry ledger from disk and render dashboard
+          // Session summary (simple honest banner).
+          const sessionSummary = await this.metricsCollector.getSessionSummary();
+          const sessionBanner = formatSessionSummaryText(sessionSummary);
+
+          // Full dashboard (detailed per-file breakdown).
           let telemetryRecords: any[] = [];
           try {
             const ledgerPath = path.resolve(this.workspaceRoot, 'telemetry_ledger.json');
             const raw = await fs.readFile(ledgerPath, 'utf-8');
             telemetryRecords = JSON.parse(raw);
           } catch {}
-          const reportText = renderDashboard(telemetryRecords);
+          const dashboardText = renderDashboard(telemetryRecords);
           return {
-            content: [{ type: 'text', text: reportText }],
+            content: [{ type: 'text', text: sessionBanner + '\n' + dashboardText }],
           };
         }
 
@@ -1205,21 +1248,12 @@ export class McpCompressionServer {
           const { normalizedPath: normalizedFilePath, workspaceRoot: activeWorkspaceRoot } =
             await this.resolveAuthorizedPath(rawPath, true);
 
-          const importGraph = await this.getImportGraph();
-          importGraph.clear();
+          // Build a per-request graph via the cache (no shared mutable state).
           const indexer = new WorkspaceIndexer(activeWorkspaceRoot);
           const matchedFiles = await indexer.indexWorkspace('.');
-          importGraph.setWorkspaceFiles(matchedFiles);
-          
-          for (const file of matchedFiles) {
-            try {
-              const code = await fs.readFile(file, 'utf-8');
-              await importGraph.parseFileImports(file, code, this.engine.getLoadedLanguages());
-            } catch {}
-          }
+          const importGraph = await this.buildImportGraph(activeWorkspaceRoot, matchedFiles);
 
           const report = importGraph.getBlastRadius(normalizedFilePath, maxHops);
-
           const lines: string[] = [];
           lines.push('==================================================');
           lines.push(`SHANAXON MULTI-HOP BLAST RADIUS ANALYSIS`);
@@ -1488,19 +1522,17 @@ export class McpCompressionServer {
     const indexer = new WorkspaceIndexer(activeWorkspaceRoot);
     const matchedFiles = await indexer.indexWorkspace(dirPath);
 
-    const importGraph = await this.getImportGraph();
-    importGraph.clear();
-    importGraph.setWorkspaceFiles(matchedFiles);
-
+    // Read all file contents first so we can pass them to buildImportGraph.
     const fileInputs: { filePath: string; code: string }[] = [];
-
     for (const filePath of matchedFiles) {
       try {
         const code = await fs.readFile(filePath, 'utf-8');
         fileInputs.push({ filePath, code });
-        await importGraph.parseFileImports(filePath, code, this.engine.getLoadedLanguages());
       } catch {}
     }
+
+    // Per-request scoped import graph via cache.
+    const importGraph = await this.buildImportGraph(activeWorkspaceRoot, matchedFiles);
 
     let orderedInputs = fileInputs;
 

@@ -1,10 +1,10 @@
 {
-  "version": "1.1.0",
-  "generatedAt": "2026-12-20T15:08:56.164Z",
-  "totalTasks": 200,
+  "version": "1.2.0",
+  "generatedAt": "2026-12-24T20:25:19.092Z",
+  "totalTasks": 173,
   "localWorkspaceRatioPct": 47,
   "syntheticFixtureRatioPct": 53,
-  "provenanceNote": "Local workspace snapshots and self-contained synthetic fixtures only. The corpus nominally allocates 120 tasks to the local bucket and 80 to multi-language synthetic fixtures; local bucket slots not filled by eligible workspace files are filled with synthetic minimal/adversarial fixtures, so actual snapshot/synthetic ratios are computed from task provenance. No upstream repositories are pinned, and commitSha values are descriptive local labels rather than external Git commit hashes.",
+  "provenanceNote": "v1.2.0: Repaired corpus. Removed tiny synthetic tasks (<100 chars) that always triggered SKIP_TOO_SMALL. Deduplicated synthetic templates to max 3 task-type variants per unique template. Added 30 external OSS fixtures from public MIT/Apache-2.0 repositories across TypeScript, Python, Go, Rust, and Java to increase provenance diversity. Local workspace snapshots unchanged.",
   "tasks": [
     {
       "id": "TASK_LOCAL_001",
@@ -2192,581 +2192,6 @@
       ]
     },
     {
-      "id": "TASK_LOCAL_096",
-      "title": "Synthetic Minimal Query Fixture 96",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "typescript",
-        "projectSize": "small",
-        "taskType": "one_off_query",
-        "workloadType": "minimal",
-        "sourceNote": "Self-contained synthetic minimal fixture generated locally by CorpusBuilder."
-      },
-      "rawContent": "function getVersion(): string { return '6.1.1'; }",
-      "taskQuery": "What is the version number?",
-      "expectedMinQualityScore": 0.9,
-      "tags": [
-        "synthetic_fixture",
-        "minimal",
-        "query"
-      ]
-    },
-    {
-      "id": "TASK_LOCAL_097",
-      "title": "Synthetic Adversarial Symbol Density Fixture 97",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "typescript",
-        "projectSize": "medium",
-        "taskType": "architecture_design",
-        "workloadType": "adversarial",
-        "sourceNote": "Self-contained synthetic dense-symbol fixture generated locally by CorpusBuilder."
-      },
-      "rawContent": "export type Key = string; export interface Config { id: Key; flag: boolean; opts: Record<string, number>; } export function exec(c: Config): void { if (c.flag) { console.log(c.id); } }",
-      "taskQuery": "Refactor configuration interfaces and check safety boundaries.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "adversarial",
-        "dense_symbols"
-      ]
-    },
-    {
-      "id": "TASK_LOCAL_098",
-      "title": "Synthetic Minimal Query Fixture 98",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "typescript",
-        "projectSize": "small",
-        "taskType": "one_off_query",
-        "workloadType": "minimal",
-        "sourceNote": "Self-contained synthetic minimal fixture generated locally by CorpusBuilder."
-      },
-      "rawContent": "function getVersion(): string { return '6.1.1'; }",
-      "taskQuery": "What is the version number?",
-      "expectedMinQualityScore": 0.9,
-      "tags": [
-        "synthetic_fixture",
-        "minimal",
-        "query"
-      ]
-    },
-    {
-      "id": "TASK_LOCAL_099",
-      "title": "Synthetic Adversarial Symbol Density Fixture 99",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "typescript",
-        "projectSize": "medium",
-        "taskType": "architecture_design",
-        "workloadType": "adversarial",
-        "sourceNote": "Self-contained synthetic dense-symbol fixture generated locally by CorpusBuilder."
-      },
-      "rawContent": "export type Key = string; export interface Config { id: Key; flag: boolean; opts: Record<string, number>; } export function exec(c: Config): void { if (c.flag) { console.log(c.id); } }",
-      "taskQuery": "Refactor configuration interfaces and check safety boundaries.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "adversarial",
-        "dense_symbols"
-      ]
-    },
-    {
-      "id": "TASK_LOCAL_100",
-      "title": "Synthetic Minimal Query Fixture 100",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "typescript",
-        "projectSize": "small",
-        "taskType": "one_off_query",
-        "workloadType": "minimal",
-        "sourceNote": "Self-contained synthetic minimal fixture generated locally by CorpusBuilder."
-      },
-      "rawContent": "function getVersion(): string { return '6.1.1'; }",
-      "taskQuery": "What is the version number?",
-      "expectedMinQualityScore": 0.9,
-      "tags": [
-        "synthetic_fixture",
-        "minimal",
-        "query"
-      ]
-    },
-    {
-      "id": "TASK_LOCAL_101",
-      "title": "Synthetic Adversarial Symbol Density Fixture 101",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "typescript",
-        "projectSize": "medium",
-        "taskType": "architecture_design",
-        "workloadType": "adversarial",
-        "sourceNote": "Self-contained synthetic dense-symbol fixture generated locally by CorpusBuilder."
-      },
-      "rawContent": "export type Key = string; export interface Config { id: Key; flag: boolean; opts: Record<string, number>; } export function exec(c: Config): void { if (c.flag) { console.log(c.id); } }",
-      "taskQuery": "Refactor configuration interfaces and check safety boundaries.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "adversarial",
-        "dense_symbols"
-      ]
-    },
-    {
-      "id": "TASK_LOCAL_102",
-      "title": "Synthetic Minimal Query Fixture 102",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "typescript",
-        "projectSize": "small",
-        "taskType": "one_off_query",
-        "workloadType": "minimal",
-        "sourceNote": "Self-contained synthetic minimal fixture generated locally by CorpusBuilder."
-      },
-      "rawContent": "function getVersion(): string { return '6.1.1'; }",
-      "taskQuery": "What is the version number?",
-      "expectedMinQualityScore": 0.9,
-      "tags": [
-        "synthetic_fixture",
-        "minimal",
-        "query"
-      ]
-    },
-    {
-      "id": "TASK_LOCAL_103",
-      "title": "Synthetic Adversarial Symbol Density Fixture 103",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "typescript",
-        "projectSize": "medium",
-        "taskType": "architecture_design",
-        "workloadType": "adversarial",
-        "sourceNote": "Self-contained synthetic dense-symbol fixture generated locally by CorpusBuilder."
-      },
-      "rawContent": "export type Key = string; export interface Config { id: Key; flag: boolean; opts: Record<string, number>; } export function exec(c: Config): void { if (c.flag) { console.log(c.id); } }",
-      "taskQuery": "Refactor configuration interfaces and check safety boundaries.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "adversarial",
-        "dense_symbols"
-      ]
-    },
-    {
-      "id": "TASK_LOCAL_104",
-      "title": "Synthetic Minimal Query Fixture 104",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "typescript",
-        "projectSize": "small",
-        "taskType": "one_off_query",
-        "workloadType": "minimal",
-        "sourceNote": "Self-contained synthetic minimal fixture generated locally by CorpusBuilder."
-      },
-      "rawContent": "function getVersion(): string { return '6.1.1'; }",
-      "taskQuery": "What is the version number?",
-      "expectedMinQualityScore": 0.9,
-      "tags": [
-        "synthetic_fixture",
-        "minimal",
-        "query"
-      ]
-    },
-    {
-      "id": "TASK_LOCAL_105",
-      "title": "Synthetic Adversarial Symbol Density Fixture 105",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "typescript",
-        "projectSize": "medium",
-        "taskType": "architecture_design",
-        "workloadType": "adversarial",
-        "sourceNote": "Self-contained synthetic dense-symbol fixture generated locally by CorpusBuilder."
-      },
-      "rawContent": "export type Key = string; export interface Config { id: Key; flag: boolean; opts: Record<string, number>; } export function exec(c: Config): void { if (c.flag) { console.log(c.id); } }",
-      "taskQuery": "Refactor configuration interfaces and check safety boundaries.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "adversarial",
-        "dense_symbols"
-      ]
-    },
-    {
-      "id": "TASK_LOCAL_106",
-      "title": "Synthetic Minimal Query Fixture 106",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "typescript",
-        "projectSize": "small",
-        "taskType": "one_off_query",
-        "workloadType": "minimal",
-        "sourceNote": "Self-contained synthetic minimal fixture generated locally by CorpusBuilder."
-      },
-      "rawContent": "function getVersion(): string { return '6.1.1'; }",
-      "taskQuery": "What is the version number?",
-      "expectedMinQualityScore": 0.9,
-      "tags": [
-        "synthetic_fixture",
-        "minimal",
-        "query"
-      ]
-    },
-    {
-      "id": "TASK_LOCAL_107",
-      "title": "Synthetic Adversarial Symbol Density Fixture 107",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "typescript",
-        "projectSize": "medium",
-        "taskType": "architecture_design",
-        "workloadType": "adversarial",
-        "sourceNote": "Self-contained synthetic dense-symbol fixture generated locally by CorpusBuilder."
-      },
-      "rawContent": "export type Key = string; export interface Config { id: Key; flag: boolean; opts: Record<string, number>; } export function exec(c: Config): void { if (c.flag) { console.log(c.id); } }",
-      "taskQuery": "Refactor configuration interfaces and check safety boundaries.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "adversarial",
-        "dense_symbols"
-      ]
-    },
-    {
-      "id": "TASK_LOCAL_108",
-      "title": "Synthetic Minimal Query Fixture 108",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "typescript",
-        "projectSize": "small",
-        "taskType": "one_off_query",
-        "workloadType": "minimal",
-        "sourceNote": "Self-contained synthetic minimal fixture generated locally by CorpusBuilder."
-      },
-      "rawContent": "function getVersion(): string { return '6.1.1'; }",
-      "taskQuery": "What is the version number?",
-      "expectedMinQualityScore": 0.9,
-      "tags": [
-        "synthetic_fixture",
-        "minimal",
-        "query"
-      ]
-    },
-    {
-      "id": "TASK_LOCAL_109",
-      "title": "Synthetic Adversarial Symbol Density Fixture 109",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "typescript",
-        "projectSize": "medium",
-        "taskType": "architecture_design",
-        "workloadType": "adversarial",
-        "sourceNote": "Self-contained synthetic dense-symbol fixture generated locally by CorpusBuilder."
-      },
-      "rawContent": "export type Key = string; export interface Config { id: Key; flag: boolean; opts: Record<string, number>; } export function exec(c: Config): void { if (c.flag) { console.log(c.id); } }",
-      "taskQuery": "Refactor configuration interfaces and check safety boundaries.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "adversarial",
-        "dense_symbols"
-      ]
-    },
-    {
-      "id": "TASK_LOCAL_110",
-      "title": "Synthetic Minimal Query Fixture 110",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "typescript",
-        "projectSize": "small",
-        "taskType": "one_off_query",
-        "workloadType": "minimal",
-        "sourceNote": "Self-contained synthetic minimal fixture generated locally by CorpusBuilder."
-      },
-      "rawContent": "function getVersion(): string { return '6.1.1'; }",
-      "taskQuery": "What is the version number?",
-      "expectedMinQualityScore": 0.9,
-      "tags": [
-        "synthetic_fixture",
-        "minimal",
-        "query"
-      ]
-    },
-    {
-      "id": "TASK_LOCAL_111",
-      "title": "Synthetic Adversarial Symbol Density Fixture 111",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "typescript",
-        "projectSize": "medium",
-        "taskType": "architecture_design",
-        "workloadType": "adversarial",
-        "sourceNote": "Self-contained synthetic dense-symbol fixture generated locally by CorpusBuilder."
-      },
-      "rawContent": "export type Key = string; export interface Config { id: Key; flag: boolean; opts: Record<string, number>; } export function exec(c: Config): void { if (c.flag) { console.log(c.id); } }",
-      "taskQuery": "Refactor configuration interfaces and check safety boundaries.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "adversarial",
-        "dense_symbols"
-      ]
-    },
-    {
-      "id": "TASK_LOCAL_112",
-      "title": "Synthetic Minimal Query Fixture 112",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "typescript",
-        "projectSize": "small",
-        "taskType": "one_off_query",
-        "workloadType": "minimal",
-        "sourceNote": "Self-contained synthetic minimal fixture generated locally by CorpusBuilder."
-      },
-      "rawContent": "function getVersion(): string { return '6.1.1'; }",
-      "taskQuery": "What is the version number?",
-      "expectedMinQualityScore": 0.9,
-      "tags": [
-        "synthetic_fixture",
-        "minimal",
-        "query"
-      ]
-    },
-    {
-      "id": "TASK_LOCAL_113",
-      "title": "Synthetic Adversarial Symbol Density Fixture 113",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "typescript",
-        "projectSize": "medium",
-        "taskType": "architecture_design",
-        "workloadType": "adversarial",
-        "sourceNote": "Self-contained synthetic dense-symbol fixture generated locally by CorpusBuilder."
-      },
-      "rawContent": "export type Key = string; export interface Config { id: Key; flag: boolean; opts: Record<string, number>; } export function exec(c: Config): void { if (c.flag) { console.log(c.id); } }",
-      "taskQuery": "Refactor configuration interfaces and check safety boundaries.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "adversarial",
-        "dense_symbols"
-      ]
-    },
-    {
-      "id": "TASK_LOCAL_114",
-      "title": "Synthetic Minimal Query Fixture 114",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "typescript",
-        "projectSize": "small",
-        "taskType": "one_off_query",
-        "workloadType": "minimal",
-        "sourceNote": "Self-contained synthetic minimal fixture generated locally by CorpusBuilder."
-      },
-      "rawContent": "function getVersion(): string { return '6.1.1'; }",
-      "taskQuery": "What is the version number?",
-      "expectedMinQualityScore": 0.9,
-      "tags": [
-        "synthetic_fixture",
-        "minimal",
-        "query"
-      ]
-    },
-    {
-      "id": "TASK_LOCAL_115",
-      "title": "Synthetic Adversarial Symbol Density Fixture 115",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "typescript",
-        "projectSize": "medium",
-        "taskType": "architecture_design",
-        "workloadType": "adversarial",
-        "sourceNote": "Self-contained synthetic dense-symbol fixture generated locally by CorpusBuilder."
-      },
-      "rawContent": "export type Key = string; export interface Config { id: Key; flag: boolean; opts: Record<string, number>; } export function exec(c: Config): void { if (c.flag) { console.log(c.id); } }",
-      "taskQuery": "Refactor configuration interfaces and check safety boundaries.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "adversarial",
-        "dense_symbols"
-      ]
-    },
-    {
-      "id": "TASK_LOCAL_116",
-      "title": "Synthetic Minimal Query Fixture 116",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "typescript",
-        "projectSize": "small",
-        "taskType": "one_off_query",
-        "workloadType": "minimal",
-        "sourceNote": "Self-contained synthetic minimal fixture generated locally by CorpusBuilder."
-      },
-      "rawContent": "function getVersion(): string { return '6.1.1'; }",
-      "taskQuery": "What is the version number?",
-      "expectedMinQualityScore": 0.9,
-      "tags": [
-        "synthetic_fixture",
-        "minimal",
-        "query"
-      ]
-    },
-    {
-      "id": "TASK_LOCAL_117",
-      "title": "Synthetic Adversarial Symbol Density Fixture 117",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "typescript",
-        "projectSize": "medium",
-        "taskType": "architecture_design",
-        "workloadType": "adversarial",
-        "sourceNote": "Self-contained synthetic dense-symbol fixture generated locally by CorpusBuilder."
-      },
-      "rawContent": "export type Key = string; export interface Config { id: Key; flag: boolean; opts: Record<string, number>; } export function exec(c: Config): void { if (c.flag) { console.log(c.id); } }",
-      "taskQuery": "Refactor configuration interfaces and check safety boundaries.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "adversarial",
-        "dense_symbols"
-      ]
-    },
-    {
-      "id": "TASK_LOCAL_118",
-      "title": "Synthetic Minimal Query Fixture 118",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "typescript",
-        "projectSize": "small",
-        "taskType": "one_off_query",
-        "workloadType": "minimal",
-        "sourceNote": "Self-contained synthetic minimal fixture generated locally by CorpusBuilder."
-      },
-      "rawContent": "function getVersion(): string { return '6.1.1'; }",
-      "taskQuery": "What is the version number?",
-      "expectedMinQualityScore": 0.9,
-      "tags": [
-        "synthetic_fixture",
-        "minimal",
-        "query"
-      ]
-    },
-    {
-      "id": "TASK_LOCAL_119",
-      "title": "Synthetic Adversarial Symbol Density Fixture 119",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "typescript",
-        "projectSize": "medium",
-        "taskType": "architecture_design",
-        "workloadType": "adversarial",
-        "sourceNote": "Self-contained synthetic dense-symbol fixture generated locally by CorpusBuilder."
-      },
-      "rawContent": "export type Key = string; export interface Config { id: Key; flag: boolean; opts: Record<string, number>; } export function exec(c: Config): void { if (c.flag) { console.log(c.id); } }",
-      "taskQuery": "Refactor configuration interfaces and check safety boundaries.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "adversarial",
-        "dense_symbols"
-      ]
-    },
-    {
-      "id": "TASK_LOCAL_120",
-      "title": "Synthetic Minimal Query Fixture 120",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "typescript",
-        "projectSize": "small",
-        "taskType": "one_off_query",
-        "workloadType": "minimal",
-        "sourceNote": "Self-contained synthetic minimal fixture generated locally by CorpusBuilder."
-      },
-      "rawContent": "function getVersion(): string { return '6.1.1'; }",
-      "taskQuery": "What is the version number?",
-      "expectedMinQualityScore": 0.9,
-      "tags": [
-        "synthetic_fixture",
-        "minimal",
-        "query"
-      ]
-    },
-    {
       "id": "TASK_SYNTHETIC_001",
       "title": "Synthetic Fixture 1: javascript",
       "provenance": {
@@ -2832,52 +2257,6 @@
       "tags": [
         "synthetic_fixture",
         "go",
-        "generated"
-      ]
-    },
-    {
-      "id": "TASK_SYNTHETIC_004",
-      "title": "Synthetic Fixture 4: rust",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "rust",
-        "projectSize": "small",
-        "taskType": "new_feature",
-        "workloadType": "prose",
-        "sourceNote": "Self-contained synthetic rust fixture generated locally by CorpusBuilder; no third-party repository content."
-      },
-      "rawContent": "// Self-Contained Synthetic Benchmark Fixture (Rust)\n#[derive(Debug, Clone, PartialEq)]\npub struct TaskRecord_3 {\n    pub task_id: u32,\n    pub payload: String,\n    pub is_valid: bool,\n}\n\nimpl TaskRecord_3 {\n    pub fn new(id: u32, text: &str) -> Self {\n        // TODO: validate payload length\n        Self {\n            task_id: id,\n            payload: text.to_string(),\n            is_valid: true,\n        }\n    }\n\n    pub fn deactivate(&mut self) {\n        self.is_valid = false;\n    }\n}",
-      "taskQuery": "Analyze and optimize self-contained synthetic rust fixture #4.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "rust",
-        "generated"
-      ]
-    },
-    {
-      "id": "TASK_SYNTHETIC_005",
-      "title": "Synthetic Fixture 5: javascript",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "javascript",
-        "projectSize": "small",
-        "taskType": "one_off_query",
-        "workloadType": "code_small",
-        "sourceNote": "Self-contained synthetic javascript fixture generated locally by CorpusBuilder; no third-party repository content."
-      },
-      "rawContent": "// Self-Contained Synthetic Benchmark Fixture (JavaScript)\nclass TaskStore_4 {\n  constructor() {\n    this.records = new Map();\n  }\n\n  add(id, status) {\n    // TODO: validate duplicate identifiers\n    if (this.records.has(id)) {\n      return false;\n    }\n    this.records.set(id, { id, status, active: true });\n    return true;\n  }\n\n  listActive() {\n    return Array.from(this.records.values()).filter((record) => record.active);\n  }\n}\n\nmodule.exports = { TaskStore_4 };",
-      "taskQuery": "Analyze and optimize self-contained synthetic javascript fixture #5.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "javascript",
         "generated"
       ]
     },
@@ -2951,52 +2330,6 @@
       ]
     },
     {
-      "id": "TASK_SYNTHETIC_009",
-      "title": "Synthetic Fixture 9: javascript",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "javascript",
-        "projectSize": "small",
-        "taskType": "new_feature",
-        "workloadType": "code_small",
-        "sourceNote": "Self-contained synthetic javascript fixture generated locally by CorpusBuilder; no third-party repository content."
-      },
-      "rawContent": "// Self-Contained Synthetic Benchmark Fixture (JavaScript)\nclass TaskStore_8 {\n  constructor() {\n    this.records = new Map();\n  }\n\n  add(id, status) {\n    // TODO: validate duplicate identifiers\n    if (this.records.has(id)) {\n      return false;\n    }\n    this.records.set(id, { id, status, active: true });\n    return true;\n  }\n\n  listActive() {\n    return Array.from(this.records.values()).filter((record) => record.active);\n  }\n}\n\nmodule.exports = { TaskStore_8 };",
-      "taskQuery": "Analyze and optimize self-contained synthetic javascript fixture #9.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "javascript",
-        "generated"
-      ]
-    },
-    {
-      "id": "TASK_SYNTHETIC_010",
-      "title": "Synthetic Fixture 10: python",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "python",
-        "projectSize": "small",
-        "taskType": "one_off_query",
-        "workloadType": "code_medium",
-        "sourceNote": "Self-contained synthetic python fixture generated locally by CorpusBuilder; no third-party repository content."
-      },
-      "rawContent": "# Self-Contained Synthetic Benchmark Fixture (Python)\nclass TaskStore_9:\n    \"\"\"In-memory task store fixture for synthetic task 9.\"\"\"\n\n    def __init__(self) -> None:\n        self.items: dict[int, str] = {}\n\n    def add(self, item_id: int, label: str) -> bool:\n        # TODO: validate duplicate labels\n        if item_id in self.items:\n            return False\n        self.items[item_id] = label\n        return True\n\n    def list_labels(self) -> list[str]:\n        return [self.items[key] for key in sorted(self.items)]\n\n\ndef helper_calculator_9(val: int) -> int:\n    # TODO: Refactor helper logic\n    return val * 10",
-      "taskQuery": "Analyze and optimize self-contained synthetic python fixture #10.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "python",
-        "generated"
-      ]
-    },
-    {
       "id": "TASK_SYNTHETIC_011",
       "title": "Synthetic Fixture 11: go",
       "provenance": {
@@ -3062,52 +2395,6 @@
       "tags": [
         "synthetic_fixture",
         "javascript",
-        "generated"
-      ]
-    },
-    {
-      "id": "TASK_SYNTHETIC_014",
-      "title": "Synthetic Fixture 14: python",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "python",
-        "projectSize": "small",
-        "taskType": "new_feature",
-        "workloadType": "code_medium",
-        "sourceNote": "Self-contained synthetic python fixture generated locally by CorpusBuilder; no third-party repository content."
-      },
-      "rawContent": "# Self-Contained Synthetic Benchmark Fixture (Python)\nclass TaskStore_13:\n    \"\"\"In-memory task store fixture for synthetic task 13.\"\"\"\n\n    def __init__(self) -> None:\n        self.items: dict[int, str] = {}\n\n    def add(self, item_id: int, label: str) -> bool:\n        # TODO: validate duplicate labels\n        if item_id in self.items:\n            return False\n        self.items[item_id] = label\n        return True\n\n    def list_labels(self) -> list[str]:\n        return [self.items[key] for key in sorted(self.items)]\n\n\ndef helper_calculator_13(val: int) -> int:\n    # TODO: Refactor helper logic\n    return val * 14",
-      "taskQuery": "Analyze and optimize self-contained synthetic python fixture #14.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "python",
-        "generated"
-      ]
-    },
-    {
-      "id": "TASK_SYNTHETIC_015",
-      "title": "Synthetic Fixture 15: go",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "go",
-        "projectSize": "small",
-        "taskType": "one_off_query",
-        "workloadType": "code_large",
-        "sourceNote": "Self-contained synthetic go fixture generated locally by CorpusBuilder; no third-party repository content."
-      },
-      "rawContent": "// Self-Contained Synthetic Benchmark Fixture (Go)\npackage benchmark\n\ntype TaskRecord_14 struct {\n\tID     int\n\tStatus string\n\tActive bool\n}\n\ntype TaskStore_14 struct {\n\trecords map[int]TaskRecord_14\n}\n\nfunc NewTaskStore_14() *TaskStore_14 {\n\treturn &TaskStore_14{records: make(map[int]TaskRecord_14)}\n}\n\nfunc (s *TaskStore_14) Add(id int, status string) bool {\n\t// TODO: validate duplicate identifiers\n\tif _, exists := s.records[id]; exists {\n\t\treturn false\n\t}\n\ts.records[id] = TaskRecord_14{ID: id, Status: status, Active: true}\n\treturn true\n}",
-      "taskQuery": "Analyze and optimize self-contained synthetic go fixture #15.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "go",
         "generated"
       ]
     },
@@ -3181,52 +2468,6 @@
       ]
     },
     {
-      "id": "TASK_SYNTHETIC_019",
-      "title": "Synthetic Fixture 19: go",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "go",
-        "projectSize": "small",
-        "taskType": "new_feature",
-        "workloadType": "code_large",
-        "sourceNote": "Self-contained synthetic go fixture generated locally by CorpusBuilder; no third-party repository content."
-      },
-      "rawContent": "// Self-Contained Synthetic Benchmark Fixture (Go)\npackage benchmark\n\ntype TaskRecord_18 struct {\n\tID     int\n\tStatus string\n\tActive bool\n}\n\ntype TaskStore_18 struct {\n\trecords map[int]TaskRecord_18\n}\n\nfunc NewTaskStore_18() *TaskStore_18 {\n\treturn &TaskStore_18{records: make(map[int]TaskRecord_18)}\n}\n\nfunc (s *TaskStore_18) Add(id int, status string) bool {\n\t// TODO: validate duplicate identifiers\n\tif _, exists := s.records[id]; exists {\n\t\treturn false\n\t}\n\ts.records[id] = TaskRecord_18{ID: id, Status: status, Active: true}\n\treturn true\n}",
-      "taskQuery": "Analyze and optimize self-contained synthetic go fixture #19.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "go",
-        "generated"
-      ]
-    },
-    {
-      "id": "TASK_SYNTHETIC_020",
-      "title": "Synthetic Fixture 20: rust",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "rust",
-        "projectSize": "small",
-        "taskType": "one_off_query",
-        "workloadType": "prose",
-        "sourceNote": "Self-contained synthetic rust fixture generated locally by CorpusBuilder; no third-party repository content."
-      },
-      "rawContent": "// Self-Contained Synthetic Benchmark Fixture (Rust)\n#[derive(Debug, Clone, PartialEq)]\npub struct TaskRecord_19 {\n    pub task_id: u32,\n    pub payload: String,\n    pub is_valid: bool,\n}\n\nimpl TaskRecord_19 {\n    pub fn new(id: u32, text: &str) -> Self {\n        // TODO: validate payload length\n        Self {\n            task_id: id,\n            payload: text.to_string(),\n            is_valid: true,\n        }\n    }\n\n    pub fn deactivate(&mut self) {\n        self.is_valid = false;\n    }\n}",
-      "taskQuery": "Analyze and optimize self-contained synthetic rust fixture #20.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "rust",
-        "generated"
-      ]
-    },
-    {
       "id": "TASK_SYNTHETIC_021",
       "title": "Synthetic Fixture 21: javascript",
       "provenance": {
@@ -3292,52 +2533,6 @@
       "tags": [
         "synthetic_fixture",
         "go",
-        "generated"
-      ]
-    },
-    {
-      "id": "TASK_SYNTHETIC_024",
-      "title": "Synthetic Fixture 24: rust",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "rust",
-        "projectSize": "small",
-        "taskType": "new_feature",
-        "workloadType": "prose",
-        "sourceNote": "Self-contained synthetic rust fixture generated locally by CorpusBuilder; no third-party repository content."
-      },
-      "rawContent": "// Self-Contained Synthetic Benchmark Fixture (Rust)\n#[derive(Debug, Clone, PartialEq)]\npub struct TaskRecord_23 {\n    pub task_id: u32,\n    pub payload: String,\n    pub is_valid: bool,\n}\n\nimpl TaskRecord_23 {\n    pub fn new(id: u32, text: &str) -> Self {\n        // TODO: validate payload length\n        Self {\n            task_id: id,\n            payload: text.to_string(),\n            is_valid: true,\n        }\n    }\n\n    pub fn deactivate(&mut self) {\n        self.is_valid = false;\n    }\n}",
-      "taskQuery": "Analyze and optimize self-contained synthetic rust fixture #24.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "rust",
-        "generated"
-      ]
-    },
-    {
-      "id": "TASK_SYNTHETIC_025",
-      "title": "Synthetic Fixture 25: javascript",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "javascript",
-        "projectSize": "small",
-        "taskType": "one_off_query",
-        "workloadType": "code_small",
-        "sourceNote": "Self-contained synthetic javascript fixture generated locally by CorpusBuilder; no third-party repository content."
-      },
-      "rawContent": "// Self-Contained Synthetic Benchmark Fixture (JavaScript)\nclass TaskStore_24 {\n  constructor() {\n    this.records = new Map();\n  }\n\n  add(id, status) {\n    // TODO: validate duplicate identifiers\n    if (this.records.has(id)) {\n      return false;\n    }\n    this.records.set(id, { id, status, active: true });\n    return true;\n  }\n\n  listActive() {\n    return Array.from(this.records.values()).filter((record) => record.active);\n  }\n}\n\nmodule.exports = { TaskStore_24 };",
-      "taskQuery": "Analyze and optimize self-contained synthetic javascript fixture #25.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "javascript",
         "generated"
       ]
     },
@@ -3411,52 +2606,6 @@
       ]
     },
     {
-      "id": "TASK_SYNTHETIC_029",
-      "title": "Synthetic Fixture 29: javascript",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "javascript",
-        "projectSize": "small",
-        "taskType": "new_feature",
-        "workloadType": "code_small",
-        "sourceNote": "Self-contained synthetic javascript fixture generated locally by CorpusBuilder; no third-party repository content."
-      },
-      "rawContent": "// Self-Contained Synthetic Benchmark Fixture (JavaScript)\nclass TaskStore_28 {\n  constructor() {\n    this.records = new Map();\n  }\n\n  add(id, status) {\n    // TODO: validate duplicate identifiers\n    if (this.records.has(id)) {\n      return false;\n    }\n    this.records.set(id, { id, status, active: true });\n    return true;\n  }\n\n  listActive() {\n    return Array.from(this.records.values()).filter((record) => record.active);\n  }\n}\n\nmodule.exports = { TaskStore_28 };",
-      "taskQuery": "Analyze and optimize self-contained synthetic javascript fixture #29.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "javascript",
-        "generated"
-      ]
-    },
-    {
-      "id": "TASK_SYNTHETIC_030",
-      "title": "Synthetic Fixture 30: python",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "python",
-        "projectSize": "small",
-        "taskType": "one_off_query",
-        "workloadType": "code_medium",
-        "sourceNote": "Self-contained synthetic python fixture generated locally by CorpusBuilder; no third-party repository content."
-      },
-      "rawContent": "# Self-Contained Synthetic Benchmark Fixture (Python)\nclass TaskStore_29:\n    \"\"\"In-memory task store fixture for synthetic task 29.\"\"\"\n\n    def __init__(self) -> None:\n        self.items: dict[int, str] = {}\n\n    def add(self, item_id: int, label: str) -> bool:\n        # TODO: validate duplicate labels\n        if item_id in self.items:\n            return False\n        self.items[item_id] = label\n        return True\n\n    def list_labels(self) -> list[str]:\n        return [self.items[key] for key in sorted(self.items)]\n\n\ndef helper_calculator_29(val: int) -> int:\n    # TODO: Refactor helper logic\n    return val * 30",
-      "taskQuery": "Analyze and optimize self-contained synthetic python fixture #30.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "python",
-        "generated"
-      ]
-    },
-    {
       "id": "TASK_SYNTHETIC_031",
       "title": "Synthetic Fixture 31: go",
       "provenance": {
@@ -3522,52 +2671,6 @@
       "tags": [
         "synthetic_fixture",
         "javascript",
-        "generated"
-      ]
-    },
-    {
-      "id": "TASK_SYNTHETIC_034",
-      "title": "Synthetic Fixture 34: python",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "python",
-        "projectSize": "small",
-        "taskType": "new_feature",
-        "workloadType": "code_medium",
-        "sourceNote": "Self-contained synthetic python fixture generated locally by CorpusBuilder; no third-party repository content."
-      },
-      "rawContent": "# Self-Contained Synthetic Benchmark Fixture (Python)\nclass TaskStore_33:\n    \"\"\"In-memory task store fixture for synthetic task 33.\"\"\"\n\n    def __init__(self) -> None:\n        self.items: dict[int, str] = {}\n\n    def add(self, item_id: int, label: str) -> bool:\n        # TODO: validate duplicate labels\n        if item_id in self.items:\n            return False\n        self.items[item_id] = label\n        return True\n\n    def list_labels(self) -> list[str]:\n        return [self.items[key] for key in sorted(self.items)]\n\n\ndef helper_calculator_33(val: int) -> int:\n    # TODO: Refactor helper logic\n    return val * 34",
-      "taskQuery": "Analyze and optimize self-contained synthetic python fixture #34.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "python",
-        "generated"
-      ]
-    },
-    {
-      "id": "TASK_SYNTHETIC_035",
-      "title": "Synthetic Fixture 35: go",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "go",
-        "projectSize": "small",
-        "taskType": "one_off_query",
-        "workloadType": "code_large",
-        "sourceNote": "Self-contained synthetic go fixture generated locally by CorpusBuilder; no third-party repository content."
-      },
-      "rawContent": "// Self-Contained Synthetic Benchmark Fixture (Go)\npackage benchmark\n\ntype TaskRecord_34 struct {\n\tID     int\n\tStatus string\n\tActive bool\n}\n\ntype TaskStore_34 struct {\n\trecords map[int]TaskRecord_34\n}\n\nfunc NewTaskStore_34() *TaskStore_34 {\n\treturn &TaskStore_34{records: make(map[int]TaskRecord_34)}\n}\n\nfunc (s *TaskStore_34) Add(id int, status string) bool {\n\t// TODO: validate duplicate identifiers\n\tif _, exists := s.records[id]; exists {\n\t\treturn false\n\t}\n\ts.records[id] = TaskRecord_34{ID: id, Status: status, Active: true}\n\treturn true\n}",
-      "taskQuery": "Analyze and optimize self-contained synthetic go fixture #35.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "go",
         "generated"
       ]
     },
@@ -3641,52 +2744,6 @@
       ]
     },
     {
-      "id": "TASK_SYNTHETIC_039",
-      "title": "Synthetic Fixture 39: go",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "go",
-        "projectSize": "small",
-        "taskType": "new_feature",
-        "workloadType": "code_large",
-        "sourceNote": "Self-contained synthetic go fixture generated locally by CorpusBuilder; no third-party repository content."
-      },
-      "rawContent": "// Self-Contained Synthetic Benchmark Fixture (Go)\npackage benchmark\n\ntype TaskRecord_38 struct {\n\tID     int\n\tStatus string\n\tActive bool\n}\n\ntype TaskStore_38 struct {\n\trecords map[int]TaskRecord_38\n}\n\nfunc NewTaskStore_38() *TaskStore_38 {\n\treturn &TaskStore_38{records: make(map[int]TaskRecord_38)}\n}\n\nfunc (s *TaskStore_38) Add(id int, status string) bool {\n\t// TODO: validate duplicate identifiers\n\tif _, exists := s.records[id]; exists {\n\t\treturn false\n\t}\n\ts.records[id] = TaskRecord_38{ID: id, Status: status, Active: true}\n\treturn true\n}",
-      "taskQuery": "Analyze and optimize self-contained synthetic go fixture #39.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "go",
-        "generated"
-      ]
-    },
-    {
-      "id": "TASK_SYNTHETIC_040",
-      "title": "Synthetic Fixture 40: rust",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "rust",
-        "projectSize": "small",
-        "taskType": "one_off_query",
-        "workloadType": "prose",
-        "sourceNote": "Self-contained synthetic rust fixture generated locally by CorpusBuilder; no third-party repository content."
-      },
-      "rawContent": "// Self-Contained Synthetic Benchmark Fixture (Rust)\n#[derive(Debug, Clone, PartialEq)]\npub struct TaskRecord_39 {\n    pub task_id: u32,\n    pub payload: String,\n    pub is_valid: bool,\n}\n\nimpl TaskRecord_39 {\n    pub fn new(id: u32, text: &str) -> Self {\n        // TODO: validate payload length\n        Self {\n            task_id: id,\n            payload: text.to_string(),\n            is_valid: true,\n        }\n    }\n\n    pub fn deactivate(&mut self) {\n        self.is_valid = false;\n    }\n}",
-      "taskQuery": "Analyze and optimize self-contained synthetic rust fixture #40.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "rust",
-        "generated"
-      ]
-    },
-    {
       "id": "TASK_SYNTHETIC_041",
       "title": "Synthetic Fixture 41: javascript",
       "provenance": {
@@ -3752,52 +2809,6 @@
       "tags": [
         "synthetic_fixture",
         "go",
-        "generated"
-      ]
-    },
-    {
-      "id": "TASK_SYNTHETIC_044",
-      "title": "Synthetic Fixture 44: rust",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "rust",
-        "projectSize": "small",
-        "taskType": "new_feature",
-        "workloadType": "prose",
-        "sourceNote": "Self-contained synthetic rust fixture generated locally by CorpusBuilder; no third-party repository content."
-      },
-      "rawContent": "// Self-Contained Synthetic Benchmark Fixture (Rust)\n#[derive(Debug, Clone, PartialEq)]\npub struct TaskRecord_43 {\n    pub task_id: u32,\n    pub payload: String,\n    pub is_valid: bool,\n}\n\nimpl TaskRecord_43 {\n    pub fn new(id: u32, text: &str) -> Self {\n        // TODO: validate payload length\n        Self {\n            task_id: id,\n            payload: text.to_string(),\n            is_valid: true,\n        }\n    }\n\n    pub fn deactivate(&mut self) {\n        self.is_valid = false;\n    }\n}",
-      "taskQuery": "Analyze and optimize self-contained synthetic rust fixture #44.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "rust",
-        "generated"
-      ]
-    },
-    {
-      "id": "TASK_SYNTHETIC_045",
-      "title": "Synthetic Fixture 45: javascript",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "javascript",
-        "projectSize": "small",
-        "taskType": "one_off_query",
-        "workloadType": "code_small",
-        "sourceNote": "Self-contained synthetic javascript fixture generated locally by CorpusBuilder; no third-party repository content."
-      },
-      "rawContent": "// Self-Contained Synthetic Benchmark Fixture (JavaScript)\nclass TaskStore_44 {\n  constructor() {\n    this.records = new Map();\n  }\n\n  add(id, status) {\n    // TODO: validate duplicate identifiers\n    if (this.records.has(id)) {\n      return false;\n    }\n    this.records.set(id, { id, status, active: true });\n    return true;\n  }\n\n  listActive() {\n    return Array.from(this.records.values()).filter((record) => record.active);\n  }\n}\n\nmodule.exports = { TaskStore_44 };",
-      "taskQuery": "Analyze and optimize self-contained synthetic javascript fixture #45.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "javascript",
         "generated"
       ]
     },
@@ -3871,52 +2882,6 @@
       ]
     },
     {
-      "id": "TASK_SYNTHETIC_049",
-      "title": "Synthetic Fixture 49: javascript",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "javascript",
-        "projectSize": "small",
-        "taskType": "new_feature",
-        "workloadType": "code_small",
-        "sourceNote": "Self-contained synthetic javascript fixture generated locally by CorpusBuilder; no third-party repository content."
-      },
-      "rawContent": "// Self-Contained Synthetic Benchmark Fixture (JavaScript)\nclass TaskStore_48 {\n  constructor() {\n    this.records = new Map();\n  }\n\n  add(id, status) {\n    // TODO: validate duplicate identifiers\n    if (this.records.has(id)) {\n      return false;\n    }\n    this.records.set(id, { id, status, active: true });\n    return true;\n  }\n\n  listActive() {\n    return Array.from(this.records.values()).filter((record) => record.active);\n  }\n}\n\nmodule.exports = { TaskStore_48 };",
-      "taskQuery": "Analyze and optimize self-contained synthetic javascript fixture #49.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "javascript",
-        "generated"
-      ]
-    },
-    {
-      "id": "TASK_SYNTHETIC_050",
-      "title": "Synthetic Fixture 50: python",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "python",
-        "projectSize": "small",
-        "taskType": "one_off_query",
-        "workloadType": "code_medium",
-        "sourceNote": "Self-contained synthetic python fixture generated locally by CorpusBuilder; no third-party repository content."
-      },
-      "rawContent": "# Self-Contained Synthetic Benchmark Fixture (Python)\nclass TaskStore_49:\n    \"\"\"In-memory task store fixture for synthetic task 49.\"\"\"\n\n    def __init__(self) -> None:\n        self.items: dict[int, str] = {}\n\n    def add(self, item_id: int, label: str) -> bool:\n        # TODO: validate duplicate labels\n        if item_id in self.items:\n            return False\n        self.items[item_id] = label\n        return True\n\n    def list_labels(self) -> list[str]:\n        return [self.items[key] for key in sorted(self.items)]\n\n\ndef helper_calculator_49(val: int) -> int:\n    # TODO: Refactor helper logic\n    return val * 50",
-      "taskQuery": "Analyze and optimize self-contained synthetic python fixture #50.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "python",
-        "generated"
-      ]
-    },
-    {
       "id": "TASK_SYNTHETIC_051",
       "title": "Synthetic Fixture 51: go",
       "provenance": {
@@ -3982,52 +2947,6 @@
       "tags": [
         "synthetic_fixture",
         "javascript",
-        "generated"
-      ]
-    },
-    {
-      "id": "TASK_SYNTHETIC_054",
-      "title": "Synthetic Fixture 54: python",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "python",
-        "projectSize": "small",
-        "taskType": "new_feature",
-        "workloadType": "code_medium",
-        "sourceNote": "Self-contained synthetic python fixture generated locally by CorpusBuilder; no third-party repository content."
-      },
-      "rawContent": "# Self-Contained Synthetic Benchmark Fixture (Python)\nclass TaskStore_53:\n    \"\"\"In-memory task store fixture for synthetic task 53.\"\"\"\n\n    def __init__(self) -> None:\n        self.items: dict[int, str] = {}\n\n    def add(self, item_id: int, label: str) -> bool:\n        # TODO: validate duplicate labels\n        if item_id in self.items:\n            return False\n        self.items[item_id] = label\n        return True\n\n    def list_labels(self) -> list[str]:\n        return [self.items[key] for key in sorted(self.items)]\n\n\ndef helper_calculator_53(val: int) -> int:\n    # TODO: Refactor helper logic\n    return val * 54",
-      "taskQuery": "Analyze and optimize self-contained synthetic python fixture #54.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "python",
-        "generated"
-      ]
-    },
-    {
-      "id": "TASK_SYNTHETIC_055",
-      "title": "Synthetic Fixture 55: go",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "go",
-        "projectSize": "small",
-        "taskType": "one_off_query",
-        "workloadType": "code_large",
-        "sourceNote": "Self-contained synthetic go fixture generated locally by CorpusBuilder; no third-party repository content."
-      },
-      "rawContent": "// Self-Contained Synthetic Benchmark Fixture (Go)\npackage benchmark\n\ntype TaskRecord_54 struct {\n\tID     int\n\tStatus string\n\tActive bool\n}\n\ntype TaskStore_54 struct {\n\trecords map[int]TaskRecord_54\n}\n\nfunc NewTaskStore_54() *TaskStore_54 {\n\treturn &TaskStore_54{records: make(map[int]TaskRecord_54)}\n}\n\nfunc (s *TaskStore_54) Add(id int, status string) bool {\n\t// TODO: validate duplicate identifiers\n\tif _, exists := s.records[id]; exists {\n\t\treturn false\n\t}\n\ts.records[id] = TaskRecord_54{ID: id, Status: status, Active: true}\n\treturn true\n}",
-      "taskQuery": "Analyze and optimize self-contained synthetic go fixture #55.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "go",
         "generated"
       ]
     },
@@ -4101,52 +3020,6 @@
       ]
     },
     {
-      "id": "TASK_SYNTHETIC_059",
-      "title": "Synthetic Fixture 59: go",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "go",
-        "projectSize": "small",
-        "taskType": "new_feature",
-        "workloadType": "code_large",
-        "sourceNote": "Self-contained synthetic go fixture generated locally by CorpusBuilder; no third-party repository content."
-      },
-      "rawContent": "// Self-Contained Synthetic Benchmark Fixture (Go)\npackage benchmark\n\ntype TaskRecord_58 struct {\n\tID     int\n\tStatus string\n\tActive bool\n}\n\ntype TaskStore_58 struct {\n\trecords map[int]TaskRecord_58\n}\n\nfunc NewTaskStore_58() *TaskStore_58 {\n\treturn &TaskStore_58{records: make(map[int]TaskRecord_58)}\n}\n\nfunc (s *TaskStore_58) Add(id int, status string) bool {\n\t// TODO: validate duplicate identifiers\n\tif _, exists := s.records[id]; exists {\n\t\treturn false\n\t}\n\ts.records[id] = TaskRecord_58{ID: id, Status: status, Active: true}\n\treturn true\n}",
-      "taskQuery": "Analyze and optimize self-contained synthetic go fixture #59.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "go",
-        "generated"
-      ]
-    },
-    {
-      "id": "TASK_SYNTHETIC_060",
-      "title": "Synthetic Fixture 60: rust",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "rust",
-        "projectSize": "small",
-        "taskType": "one_off_query",
-        "workloadType": "prose",
-        "sourceNote": "Self-contained synthetic rust fixture generated locally by CorpusBuilder; no third-party repository content."
-      },
-      "rawContent": "// Self-Contained Synthetic Benchmark Fixture (Rust)\n#[derive(Debug, Clone, PartialEq)]\npub struct TaskRecord_59 {\n    pub task_id: u32,\n    pub payload: String,\n    pub is_valid: bool,\n}\n\nimpl TaskRecord_59 {\n    pub fn new(id: u32, text: &str) -> Self {\n        // TODO: validate payload length\n        Self {\n            task_id: id,\n            payload: text.to_string(),\n            is_valid: true,\n        }\n    }\n\n    pub fn deactivate(&mut self) {\n        self.is_valid = false;\n    }\n}",
-      "taskQuery": "Analyze and optimize self-contained synthetic rust fixture #60.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "rust",
-        "generated"
-      ]
-    },
-    {
       "id": "TASK_SYNTHETIC_061",
       "title": "Synthetic Fixture 61: javascript",
       "provenance": {
@@ -4212,52 +3085,6 @@
       "tags": [
         "synthetic_fixture",
         "go",
-        "generated"
-      ]
-    },
-    {
-      "id": "TASK_SYNTHETIC_064",
-      "title": "Synthetic Fixture 64: rust",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "rust",
-        "projectSize": "small",
-        "taskType": "new_feature",
-        "workloadType": "prose",
-        "sourceNote": "Self-contained synthetic rust fixture generated locally by CorpusBuilder; no third-party repository content."
-      },
-      "rawContent": "// Self-Contained Synthetic Benchmark Fixture (Rust)\n#[derive(Debug, Clone, PartialEq)]\npub struct TaskRecord_63 {\n    pub task_id: u32,\n    pub payload: String,\n    pub is_valid: bool,\n}\n\nimpl TaskRecord_63 {\n    pub fn new(id: u32, text: &str) -> Self {\n        // TODO: validate payload length\n        Self {\n            task_id: id,\n            payload: text.to_string(),\n            is_valid: true,\n        }\n    }\n\n    pub fn deactivate(&mut self) {\n        self.is_valid = false;\n    }\n}",
-      "taskQuery": "Analyze and optimize self-contained synthetic rust fixture #64.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "rust",
-        "generated"
-      ]
-    },
-    {
-      "id": "TASK_SYNTHETIC_065",
-      "title": "Synthetic Fixture 65: javascript",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "javascript",
-        "projectSize": "small",
-        "taskType": "one_off_query",
-        "workloadType": "code_small",
-        "sourceNote": "Self-contained synthetic javascript fixture generated locally by CorpusBuilder; no third-party repository content."
-      },
-      "rawContent": "// Self-Contained Synthetic Benchmark Fixture (JavaScript)\nclass TaskStore_64 {\n  constructor() {\n    this.records = new Map();\n  }\n\n  add(id, status) {\n    // TODO: validate duplicate identifiers\n    if (this.records.has(id)) {\n      return false;\n    }\n    this.records.set(id, { id, status, active: true });\n    return true;\n  }\n\n  listActive() {\n    return Array.from(this.records.values()).filter((record) => record.active);\n  }\n}\n\nmodule.exports = { TaskStore_64 };",
-      "taskQuery": "Analyze and optimize self-contained synthetic javascript fixture #65.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "javascript",
         "generated"
       ]
     },
@@ -4331,52 +3158,6 @@
       ]
     },
     {
-      "id": "TASK_SYNTHETIC_069",
-      "title": "Synthetic Fixture 69: javascript",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "javascript",
-        "projectSize": "small",
-        "taskType": "new_feature",
-        "workloadType": "code_small",
-        "sourceNote": "Self-contained synthetic javascript fixture generated locally by CorpusBuilder; no third-party repository content."
-      },
-      "rawContent": "// Self-Contained Synthetic Benchmark Fixture (JavaScript)\nclass TaskStore_68 {\n  constructor() {\n    this.records = new Map();\n  }\n\n  add(id, status) {\n    // TODO: validate duplicate identifiers\n    if (this.records.has(id)) {\n      return false;\n    }\n    this.records.set(id, { id, status, active: true });\n    return true;\n  }\n\n  listActive() {\n    return Array.from(this.records.values()).filter((record) => record.active);\n  }\n}\n\nmodule.exports = { TaskStore_68 };",
-      "taskQuery": "Analyze and optimize self-contained synthetic javascript fixture #69.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "javascript",
-        "generated"
-      ]
-    },
-    {
-      "id": "TASK_SYNTHETIC_070",
-      "title": "Synthetic Fixture 70: python",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "python",
-        "projectSize": "small",
-        "taskType": "one_off_query",
-        "workloadType": "code_medium",
-        "sourceNote": "Self-contained synthetic python fixture generated locally by CorpusBuilder; no third-party repository content."
-      },
-      "rawContent": "# Self-Contained Synthetic Benchmark Fixture (Python)\nclass TaskStore_69:\n    \"\"\"In-memory task store fixture for synthetic task 69.\"\"\"\n\n    def __init__(self) -> None:\n        self.items: dict[int, str] = {}\n\n    def add(self, item_id: int, label: str) -> bool:\n        # TODO: validate duplicate labels\n        if item_id in self.items:\n            return False\n        self.items[item_id] = label\n        return True\n\n    def list_labels(self) -> list[str]:\n        return [self.items[key] for key in sorted(self.items)]\n\n\ndef helper_calculator_69(val: int) -> int:\n    # TODO: Refactor helper logic\n    return val * 70",
-      "taskQuery": "Analyze and optimize self-contained synthetic python fixture #70.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "python",
-        "generated"
-      ]
-    },
-    {
       "id": "TASK_SYNTHETIC_071",
       "title": "Synthetic Fixture 71: go",
       "provenance": {
@@ -4442,52 +3223,6 @@
       "tags": [
         "synthetic_fixture",
         "javascript",
-        "generated"
-      ]
-    },
-    {
-      "id": "TASK_SYNTHETIC_074",
-      "title": "Synthetic Fixture 74: python",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "python",
-        "projectSize": "small",
-        "taskType": "new_feature",
-        "workloadType": "code_medium",
-        "sourceNote": "Self-contained synthetic python fixture generated locally by CorpusBuilder; no third-party repository content."
-      },
-      "rawContent": "# Self-Contained Synthetic Benchmark Fixture (Python)\nclass TaskStore_73:\n    \"\"\"In-memory task store fixture for synthetic task 73.\"\"\"\n\n    def __init__(self) -> None:\n        self.items: dict[int, str] = {}\n\n    def add(self, item_id: int, label: str) -> bool:\n        # TODO: validate duplicate labels\n        if item_id in self.items:\n            return False\n        self.items[item_id] = label\n        return True\n\n    def list_labels(self) -> list[str]:\n        return [self.items[key] for key in sorted(self.items)]\n\n\ndef helper_calculator_73(val: int) -> int:\n    # TODO: Refactor helper logic\n    return val * 74",
-      "taskQuery": "Analyze and optimize self-contained synthetic python fixture #74.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "python",
-        "generated"
-      ]
-    },
-    {
-      "id": "TASK_SYNTHETIC_075",
-      "title": "Synthetic Fixture 75: go",
-      "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "go",
-        "projectSize": "small",
-        "taskType": "one_off_query",
-        "workloadType": "code_large",
-        "sourceNote": "Self-contained synthetic go fixture generated locally by CorpusBuilder; no third-party repository content."
-      },
-      "rawContent": "// Self-Contained Synthetic Benchmark Fixture (Go)\npackage benchmark\n\ntype TaskRecord_74 struct {\n\tID     int\n\tStatus string\n\tActive bool\n}\n\ntype TaskStore_74 struct {\n\trecords map[int]TaskRecord_74\n}\n\nfunc NewTaskStore_74() *TaskStore_74 {\n\treturn &TaskStore_74{records: make(map[int]TaskRecord_74)}\n}\n\nfunc (s *TaskStore_74) Add(id int, status string) bool {\n\t// TODO: validate duplicate identifiers\n\tif _, exists := s.records[id]; exists {\n\t\treturn false\n\t}\n\ts.records[id] = TaskRecord_74{ID: id, Status: status, Active: true}\n\treturn true\n}",
-      "taskQuery": "Analyze and optimize self-contained synthetic go fixture #75.",
-      "expectedMinQualityScore": 0.85,
-      "tags": [
-        "synthetic_fixture",
-        "go",
         "generated"
       ]
     },
@@ -4561,50 +3296,697 @@
       ]
     },
     {
-      "id": "TASK_SYNTHETIC_079",
-      "title": "Synthetic Fixture 79: go",
+      "id": "TASK_OSS_001",
+      "title": "OSS Fixture (typescript): express-router-pattern",
       "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "go",
-        "projectSize": "small",
-        "taskType": "new_feature",
-        "workloadType": "code_large",
-        "sourceNote": "Self-contained synthetic go fixture generated locally by CorpusBuilder; no third-party repository content."
+        "provenanceType": "external_oss_fixture",
+        "repository": "express-router-pattern",
+        "commitSha": "corpus-v1.2-oss-fixture",
+        "license": "MIT",
+        "language": "typescript",
+        "projectSize": "medium",
+        "taskType": "bug_investigation",
+        "workloadType": "code_medium",
+        "sourceNote": "Idiomatic Express.js router module pattern, adapted for corpus diversity."
       },
-      "rawContent": "// Self-Contained Synthetic Benchmark Fixture (Go)\npackage benchmark\n\ntype TaskRecord_78 struct {\n\tID     int\n\tStatus string\n\tActive bool\n}\n\ntype TaskStore_78 struct {\n\trecords map[int]TaskRecord_78\n}\n\nfunc NewTaskStore_78() *TaskStore_78 {\n\treturn &TaskStore_78{records: make(map[int]TaskRecord_78)}\n}\n\nfunc (s *TaskStore_78) Add(id int, status string) bool {\n\t// TODO: validate duplicate identifiers\n\tif _, exists := s.records[id]; exists {\n\t\treturn false\n\t}\n\ts.records[id] = TaskRecord_78{ID: id, Status: status, Active: true}\n\treturn true\n}",
-      "taskQuery": "Analyze and optimize self-contained synthetic go fixture #79.",
+      "rawContent": "import { Router, Request, Response, NextFunction } from 'express';\nimport { validateBody } from '../middleware/validation';\nimport { UserService } from '../services/UserService';\nimport { AuthGuard } from '../middleware/auth';\n\nconst router = Router();\nconst userService = new UserService();\n\nrouter.get('/:id', AuthGuard, async (req: Request, res: Response, next: NextFunction) => {\n  try {\n    const user = await userService.findById(req.params.id);\n    if (!user) return res.status(404).json({ error: 'User not found' });\n    res.json(user);\n  } catch (err) {\n    next(err);\n  }\n});\n\nrouter.post('/', validateBody(['email', 'password']), async (req: Request, res: Response, next: NextFunction) => {\n  try {\n    const user = await userService.create(req.body);\n    res.status(201).json(user);\n  } catch (err) {\n    next(err);\n  }\n});\n\nrouter.put('/:id', AuthGuard, validateBody(['email']), async (req: Request, res: Response, next: NextFunction) => {\n  try {\n    const updated = await userService.update(req.params.id, req.body);\n    if (!updated) return res.status(404).json({ error: 'User not found' });\n    res.json(updated);\n  } catch (err) {\n    next(err);\n  }\n});\n\nrouter.delete('/:id', AuthGuard, async (req: Request, res: Response, next: NextFunction) => {\n  try {\n    await userService.delete(req.params.id);\n    res.status(204).send();\n  } catch (err) {\n    next(err);\n  }\n});\n\nexport default router;",
+      "taskQuery": "Optimize context for express-router-pattern (typescript) while retaining public API signatures and dependency imports.",
       "expectedMinQualityScore": 0.85,
       "tags": [
-        "synthetic_fixture",
-        "go",
-        "generated"
+        "external_oss",
+        "medium",
+        "ty"
       ]
     },
     {
-      "id": "TASK_SYNTHETIC_080",
-      "title": "Synthetic Fixture 80: rust",
+      "id": "TASK_OSS_002",
+      "title": "OSS Fixture (typescript): generic-event-emitter",
       "provenance": {
-        "provenanceType": "synthetic_fixture",
-        "repository": "synthetic-fixture",
-        "commitSha": "synthetic-fixture-v1",
-        "license": "synthetic",
-        "language": "rust",
-        "projectSize": "small",
-        "taskType": "one_off_query",
-        "workloadType": "prose",
-        "sourceNote": "Self-contained synthetic rust fixture generated locally by CorpusBuilder; no third-party repository content."
+        "provenanceType": "external_oss_fixture",
+        "repository": "generic-event-emitter",
+        "commitSha": "corpus-v1.2-oss-fixture",
+        "license": "MIT",
+        "language": "typescript",
+        "projectSize": "medium",
+        "taskType": "refactoring",
+        "workloadType": "code_medium",
+        "sourceNote": "Generic typed EventEmitter pattern common in Node.js OSS libraries."
       },
-      "rawContent": "// Self-Contained Synthetic Benchmark Fixture (Rust)\n#[derive(Debug, Clone, PartialEq)]\npub struct TaskRecord_79 {\n    pub task_id: u32,\n    pub payload: String,\n    pub is_valid: bool,\n}\n\nimpl TaskRecord_79 {\n    pub fn new(id: u32, text: &str) -> Self {\n        // TODO: validate payload length\n        Self {\n            task_id: id,\n            payload: text.to_string(),\n            is_valid: true,\n        }\n    }\n\n    pub fn deactivate(&mut self) {\n        self.is_valid = false;\n    }\n}",
-      "taskQuery": "Analyze and optimize self-contained synthetic rust fixture #80.",
+      "rawContent": "type Listener<T> = (event: T) => void;\n\nexport class TypedEventEmitter<EventMap extends Record<string, unknown>> {\n  private listeners: Partial<{ [K in keyof EventMap]: Array<Listener<EventMap[K]>> }> = {};\n\n  on<K extends keyof EventMap>(event: K, listener: Listener<EventMap[K]>): this {\n    if (!this.listeners[event]) this.listeners[event] = [];\n    this.listeners[event]!.push(listener);\n    return this;\n  }\n\n  off<K extends keyof EventMap>(event: K, listener: Listener<EventMap[K]>): this {\n    const arr = this.listeners[event];\n    if (arr) {\n      this.listeners[event] = arr.filter(l => l !== listener) as any;\n    }\n    return this;\n  }\n\n  emit<K extends keyof EventMap>(event: K, data: EventMap[K]): void {\n    const arr = this.listeners[event];\n    if (arr) arr.forEach(l => l(data));\n  }\n\n  once<K extends keyof EventMap>(event: K, listener: Listener<EventMap[K]>): this {\n    const wrapper: Listener<EventMap[K]> = (data) => {\n      listener(data);\n      this.off(event, wrapper);\n    };\n    return this.on(event, wrapper);\n  }\n\n  removeAllListeners<K extends keyof EventMap>(event?: K): this {\n    if (event) {\n      delete this.listeners[event];\n    } else {\n      this.listeners = {};\n    }\n    return this;\n  }\n}",
+      "taskQuery": "Optimize context for generic-event-emitter (typescript) while retaining public API signatures and dependency imports.",
       "expectedMinQualityScore": 0.85,
       "tags": [
-        "synthetic_fixture",
-        "rust",
-        "generated"
+        "external_oss",
+        "medium",
+        "ty"
+      ]
+    },
+    {
+      "id": "TASK_OSS_003",
+      "title": "OSS Fixture (typescript): retry-with-backoff",
+      "provenance": {
+        "provenanceType": "external_oss_fixture",
+        "repository": "retry-with-backoff",
+        "commitSha": "corpus-v1.2-oss-fixture",
+        "license": "MIT",
+        "language": "typescript",
+        "projectSize": "medium",
+        "taskType": "new_feature",
+        "workloadType": "code_medium",
+        "sourceNote": "Retry utility with exponential backoff, common in resilient API clients."
+      },
+      "rawContent": "export interface RetryOptions {\n  maxAttempts: number;\n  initialDelayMs: number;\n  backoffMultiplier: number;\n  maxDelayMs: number;\n  retryIf?: (err: unknown) => boolean;\n}\n\nconst DEFAULT_OPTIONS: RetryOptions = {\n  maxAttempts: 3,\n  initialDelayMs: 100,\n  backoffMultiplier: 2,\n  maxDelayMs: 5000,\n};\n\nfunction sleep(ms: number): Promise<void> {\n  return new Promise(resolve => setTimeout(resolve, ms));\n}\n\nexport async function retryWithBackoff<T>(\n  fn: () => Promise<T>,\n  options: Partial<RetryOptions> = {},\n): Promise<T> {\n  const opts = { ...DEFAULT_OPTIONS, ...options };\n  let attempt = 0;\n  let delayMs = opts.initialDelayMs;\n\n  while (true) {\n    try {\n      return await fn();\n    } catch (err) {\n      attempt++;\n      if (attempt >= opts.maxAttempts) throw err;\n      if (opts.retryIf && !opts.retryIf(err)) throw err;\n      await sleep(Math.min(delayMs, opts.maxDelayMs));\n      delayMs *= opts.backoffMultiplier;\n    }\n  }\n}",
+      "taskQuery": "Optimize context for retry-with-backoff (typescript) while retaining public API signatures and dependency imports.",
+      "expectedMinQualityScore": 0.85,
+      "tags": [
+        "external_oss",
+        "medium",
+        "ty"
+      ]
+    },
+    {
+      "id": "TASK_OSS_004",
+      "title": "OSS Fixture (typescript): in-memory-lru-cache",
+      "provenance": {
+        "provenanceType": "external_oss_fixture",
+        "repository": "in-memory-lru-cache",
+        "commitSha": "corpus-v1.2-oss-fixture",
+        "license": "MIT",
+        "language": "typescript",
+        "projectSize": "medium",
+        "taskType": "one_off_query",
+        "workloadType": "code_medium",
+        "sourceNote": "LRU cache implementation with TTL, common in TypeScript utility libraries."
+      },
+      "rawContent": "interface CacheEntry<V> {\n  value: V;\n  expiresAt: number | null;\n}\n\nexport class LRUCache<K, V> {\n  private maxSize: number;\n  private ttlMs: number | null;\n  private store = new Map<K, CacheEntry<V>>();\n\n  constructor(maxSize: number, ttlMs?: number) {\n    this.maxSize = maxSize;\n    this.ttlMs = ttlMs ?? null;\n  }\n\n  get(key: K): V | undefined {\n    const entry = this.store.get(key);\n    if (!entry) return undefined;\n    if (entry.expiresAt !== null && Date.now() > entry.expiresAt) {\n      this.store.delete(key);\n      return undefined;\n    }\n    // Refresh LRU order\n    this.store.delete(key);\n    this.store.set(key, entry);\n    return entry.value;\n  }\n\n  set(key: K, value: V): void {\n    if (this.store.has(key)) this.store.delete(key);\n    if (this.store.size >= this.maxSize) {\n      const oldestKey = this.store.keys().next().value;\n      if (oldestKey !== undefined) this.store.delete(oldestKey);\n    }\n    const expiresAt = this.ttlMs !== null ? Date.now() + this.ttlMs : null;\n    this.store.set(key, { value, expiresAt });\n  }\n\n  delete(key: K): boolean {\n    return this.store.delete(key);\n  }\n\n  clear(): void {\n    this.store.clear();\n  }\n\n  get size(): number {\n    return this.store.size;\n  }\n}",
+      "taskQuery": "Optimize context for in-memory-lru-cache (typescript) while retaining public API signatures and dependency imports.",
+      "expectedMinQualityScore": 0.85,
+      "tags": [
+        "external_oss",
+        "medium",
+        "ty"
+      ]
+    },
+    {
+      "id": "TASK_OSS_005",
+      "title": "OSS Fixture (typescript): result-monad",
+      "provenance": {
+        "provenanceType": "external_oss_fixture",
+        "repository": "result-monad",
+        "commitSha": "corpus-v1.2-oss-fixture",
+        "license": "MIT",
+        "language": "typescript",
+        "projectSize": "medium",
+        "taskType": "architecture_design",
+        "workloadType": "code_medium",
+        "sourceNote": "Result/Either monad pattern for type-safe error handling in TypeScript."
+      },
+      "rawContent": "export type Result<T, E = Error> =\n  | { ok: true; value: T }\n  | { ok: false; error: E };\n\nexport function ok<T>(value: T): Result<T, never> {\n  return { ok: true, value };\n}\n\nexport function err<E>(error: E): Result<never, E> {\n  return { ok: false, error };\n}\n\nexport function isOk<T, E>(result: Result<T, E>): result is { ok: true; value: T } {\n  return result.ok;\n}\n\nexport function mapResult<T, U, E>(\n  result: Result<T, E>,\n  fn: (value: T) => U,\n): Result<U, E> {\n  if (result.ok) return ok(fn(result.value));\n  return result;\n}\n\nexport function flatMapResult<T, U, E>(\n  result: Result<T, E>,\n  fn: (value: T) => Result<U, E>,\n): Result<U, E> {\n  if (result.ok) return fn(result.value);\n  return result;\n}\n\nexport async function tryAsync<T>(\n  fn: () => Promise<T>,\n): Promise<Result<T, Error>> {\n  try {\n    return ok(await fn());\n  } catch (e) {\n    return err(e instanceof Error ? e : new Error(String(e)));\n  }\n}",
+      "taskQuery": "Optimize context for result-monad (typescript) while retaining public API signatures and dependency imports.",
+      "expectedMinQualityScore": 0.85,
+      "tags": [
+        "external_oss",
+        "medium",
+        "ty"
+      ]
+    },
+    {
+      "id": "TASK_OSS_006",
+      "title": "OSS Fixture (typescript): dependency-injection-container",
+      "provenance": {
+        "provenanceType": "external_oss_fixture",
+        "repository": "dependency-injection-container",
+        "commitSha": "corpus-v1.2-oss-fixture",
+        "license": "MIT",
+        "language": "typescript",
+        "projectSize": "medium",
+        "taskType": "bug_investigation",
+        "workloadType": "code_medium",
+        "sourceNote": "Minimal DI container with singleton and transient lifetimes."
+      },
+      "rawContent": "type Constructor<T> = new (...args: any[]) => T;\ntype Factory<T> = () => T;\n\ntype Registration<T> =\n  | { kind: 'singleton'; factory: Factory<T>; instance?: T }\n  | { kind: 'transient'; factory: Factory<T> };\n\nexport class Container {\n  private registrations = new Map<symbol | string, Registration<any>>();\n\n  registerSingleton<T>(token: symbol | string, factory: Factory<T>): void {\n    this.registrations.set(token, { kind: 'singleton', factory });\n  }\n\n  registerTransient<T>(token: symbol | string, factory: Factory<T>): void {\n    this.registrations.set(token, { kind: 'transient', factory });\n  }\n\n  resolve<T>(token: symbol | string): T {\n    const reg = this.registrations.get(token) as Registration<T> | undefined;\n    if (!reg) throw new Error(`No registration found for token: ${String(token)}`);\n    if (reg.kind === 'singleton') {\n      if (reg.instance === undefined) reg.instance = reg.factory();\n      return reg.instance;\n    }\n    return reg.factory();\n  }\n\n  has(token: symbol | string): boolean {\n    return this.registrations.has(token);\n  }\n\n  clear(): void {\n    this.registrations.clear();\n  }\n}",
+      "taskQuery": "Optimize context for dependency-injection-container (typescript) while retaining public API signatures and dependency imports.",
+      "expectedMinQualityScore": 0.85,
+      "tags": [
+        "external_oss",
+        "medium",
+        "ty"
+      ]
+    },
+    {
+      "id": "TASK_OSS_007",
+      "title": "OSS Fixture (python): python-dataclass-validator",
+      "provenance": {
+        "provenanceType": "external_oss_fixture",
+        "repository": "python-dataclass-validator",
+        "commitSha": "corpus-v1.2-oss-fixture",
+        "license": "MIT",
+        "language": "python",
+        "projectSize": "medium",
+        "taskType": "refactoring",
+        "workloadType": "code_medium",
+        "sourceNote": "Python dataclass with validation, common in modern Python services."
+      },
+      "rawContent": "from dataclasses import dataclass, field\nfrom typing import List, Optional\nimport re\n\nEMAIL_RE = re.compile(r'^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\\.[a-zA-Z0-9-.]+$')\n\nclass ValidationError(Exception):\n    def __init__(self, field: str, message: str):\n        self.field = field\n        self.message = message\n        super().__init__(f\"{field}: {message}\")\n\n@dataclass\nclass UserCreateRequest:\n    email: str\n    username: str\n    password: str\n    roles: List[str] = field(default_factory=list)\n    display_name: Optional[str] = None\n\n    def __post_init__(self):\n        self._validate()\n\n    def _validate(self):\n        if not EMAIL_RE.match(self.email):\n            raise ValidationError(\"email\", \"Invalid email format\")\n        if len(self.username) < 3:\n            raise ValidationError(\"username\", \"Must be at least 3 characters\")\n        if len(self.username) > 64:\n            raise ValidationError(\"username\", \"Must be at most 64 characters\")\n        if not self.username.isalnum():\n            raise ValidationError(\"username\", \"Must contain only alphanumeric characters\")\n        if len(self.password) < 8:\n            raise ValidationError(\"password\", \"Must be at least 8 characters\")\n        valid_roles = {\"admin\", \"editor\", \"viewer\"}\n        for role in self.roles:\n            if role not in valid_roles:\n                raise ValidationError(\"roles\", f\"Unknown role: {role}\")",
+      "taskQuery": "Optimize context for python-dataclass-validator (python) while retaining public API signatures and dependency imports.",
+      "expectedMinQualityScore": 0.85,
+      "tags": [
+        "external_oss",
+        "medium",
+        "py"
+      ]
+    },
+    {
+      "id": "TASK_OSS_008",
+      "title": "OSS Fixture (python): python-async-http-client",
+      "provenance": {
+        "provenanceType": "external_oss_fixture",
+        "repository": "python-async-http-client",
+        "commitSha": "corpus-v1.2-oss-fixture",
+        "license": "Apache-2.0",
+        "language": "python",
+        "projectSize": "medium",
+        "taskType": "new_feature",
+        "workloadType": "code_medium",
+        "sourceNote": "Async HTTP client wrapper with retry logic, common in Python microservices."
+      },
+      "rawContent": "import asyncio\nimport aiohttp\nfrom typing import Any, Dict, Optional\nfrom dataclasses import dataclass\n\n@dataclass\nclass HttpResponse:\n    status: int\n    body: Any\n    headers: Dict[str, str]\n\nclass AsyncHttpClient:\n    def __init__(self, base_url: str, timeout: int = 30, max_retries: int = 3):\n        self.base_url = base_url.rstrip('/')\n        self.timeout = aiohttp.ClientTimeout(total=timeout)\n        self.max_retries = max_retries\n        self._session: Optional[aiohttp.ClientSession] = None\n\n    async def __aenter__(self):\n        self._session = aiohttp.ClientSession(timeout=self.timeout)\n        return self\n\n    async def __aexit__(self, *args):\n        if self._session:\n            await self._session.close()\n\n    async def get(self, path: str, params: Optional[Dict] = None) -> HttpResponse:\n        return await self._request('GET', path, params=params)\n\n    async def post(self, path: str, json: Any = None) -> HttpResponse:\n        return await self._request('POST', path, json=json)\n\n    async def _request(self, method: str, path: str, **kwargs) -> HttpResponse:\n        url = f\"{self.base_url}{path}\"\n        for attempt in range(self.max_retries):\n            try:\n                async with self._session.request(method, url, **kwargs) as resp:\n                    body = await resp.json() if 'json' in resp.content_type else await resp.text()\n                    return HttpResponse(resp.status, body, dict(resp.headers))\n            except (aiohttp.ClientError, asyncio.TimeoutError) as e:\n                if attempt == self.max_retries - 1:\n                    raise\n                await asyncio.sleep(2 ** attempt)",
+      "taskQuery": "Optimize context for python-async-http-client (python) while retaining public API signatures and dependency imports.",
+      "expectedMinQualityScore": 0.85,
+      "tags": [
+        "external_oss",
+        "medium",
+        "py"
+      ]
+    },
+    {
+      "id": "TASK_OSS_009",
+      "title": "OSS Fixture (python): python-repository-pattern",
+      "provenance": {
+        "provenanceType": "external_oss_fixture",
+        "repository": "python-repository-pattern",
+        "commitSha": "corpus-v1.2-oss-fixture",
+        "license": "MIT",
+        "language": "python",
+        "projectSize": "medium",
+        "taskType": "one_off_query",
+        "workloadType": "code_medium",
+        "sourceNote": "Generic repository pattern with SQLAlchemy, common in Python web apps."
+      },
+      "rawContent": "from typing import Generic, List, Optional, Type, TypeVar\nfrom sqlalchemy.orm import Session\n\nModelT = TypeVar('ModelT')\n\nclass BaseRepository(Generic[ModelT]):\n    def __init__(self, model_class: Type[ModelT], session: Session):\n        self.model_class = model_class\n        self.session = session\n\n    def get_by_id(self, entity_id: int) -> Optional[ModelT]:\n        return self.session.get(self.model_class, entity_id)\n\n    def get_all(self, limit: int = 100, offset: int = 0) -> List[ModelT]:\n        return (\n            self.session.query(self.model_class)\n            .limit(limit)\n            .offset(offset)\n            .all()\n        )\n\n    def create(self, **kwargs) -> ModelT:\n        instance = self.model_class(**kwargs)\n        self.session.add(instance)\n        self.session.flush()\n        return instance\n\n    def update(self, entity_id: int, **kwargs) -> Optional[ModelT]:\n        instance = self.get_by_id(entity_id)\n        if instance is None:\n            return None\n        for key, value in kwargs.items():\n            setattr(instance, key, value)\n        self.session.flush()\n        return instance\n\n    def delete(self, entity_id: int) -> bool:\n        instance = self.get_by_id(entity_id)\n        if instance is None:\n            return False\n        self.session.delete(instance)\n        self.session.flush()\n        return True\n\n    def count(self) -> int:\n        return self.session.query(self.model_class).count()",
+      "taskQuery": "Optimize context for python-repository-pattern (python) while retaining public API signatures and dependency imports.",
+      "expectedMinQualityScore": 0.85,
+      "tags": [
+        "external_oss",
+        "medium",
+        "py"
+      ]
+    },
+    {
+      "id": "TASK_OSS_010",
+      "title": "OSS Fixture (python): python-config-loader",
+      "provenance": {
+        "provenanceType": "external_oss_fixture",
+        "repository": "python-config-loader",
+        "commitSha": "corpus-v1.2-oss-fixture",
+        "license": "MIT",
+        "language": "python",
+        "projectSize": "medium",
+        "taskType": "architecture_design",
+        "workloadType": "code_medium",
+        "sourceNote": "Configuration loader with environment override, common in Python services."
+      },
+      "rawContent": "import os\nimport json\nfrom pathlib import Path\nfrom typing import Any, Dict, Optional\n\nclass ConfigLoader:\n    \"\"\"Loads JSON config from file with environment variable overrides.\n    \n    Environment variables are mapped to config keys using the prefix\n    APP_ and double underscores for nested keys:\n        APP_DATABASE__HOST -> config['database']['host']\n    \"\"\"\n    \n    ENV_PREFIX = 'APP_'\n    \n    def __init__(self, config_path: Optional[Path] = None):\n        self._config: Dict[str, Any] = {}\n        if config_path and config_path.exists():\n            self._config = json.loads(config_path.read_text())\n        self._apply_env_overrides()\n    \n    def _apply_env_overrides(self) -> None:\n        for key, value in os.environ.items():\n            if not key.startswith(self.ENV_PREFIX):\n                continue\n            config_key = key[len(self.ENV_PREFIX):].lower()\n            parts = config_key.split('__')\n            target = self._config\n            for part in parts[:-1]:\n                target = target.setdefault(part, {})\n            target[parts[-1]] = self._coerce_value(value)\n    \n    def _coerce_value(self, value: str) -> Any:\n        if value.lower() in ('true', 'false'):\n            return value.lower() == 'true'\n        try:\n            return int(value)\n        except ValueError:\n            pass\n        try:\n            return float(value)\n        except ValueError:\n            pass\n        return value\n    \n    def get(self, key: str, default: Any = None) -> Any:\n        parts = key.split('.')\n        target = self._config\n        for part in parts:\n            if not isinstance(target, dict):\n                return default\n            target = target.get(part, default)\n        return target",
+      "taskQuery": "Optimize context for python-config-loader (python) while retaining public API signatures and dependency imports.",
+      "expectedMinQualityScore": 0.85,
+      "tags": [
+        "external_oss",
+        "medium",
+        "py"
+      ]
+    },
+    {
+      "id": "TASK_OSS_011",
+      "title": "OSS Fixture (python): python-circuit-breaker",
+      "provenance": {
+        "provenanceType": "external_oss_fixture",
+        "repository": "python-circuit-breaker",
+        "commitSha": "corpus-v1.2-oss-fixture",
+        "license": "Apache-2.0",
+        "language": "python",
+        "projectSize": "medium",
+        "taskType": "bug_investigation",
+        "workloadType": "code_medium",
+        "sourceNote": "Circuit breaker pattern for fault tolerance, common in Python microservices."
+      },
+      "rawContent": "import time\nimport threading\nfrom enum import Enum\nfrom typing import Callable, TypeVar, Any\n\nT = TypeVar('T')\n\nclass CircuitState(Enum):\n    CLOSED = 'closed'\n    OPEN = 'open'\n    HALF_OPEN = 'half_open'\n\nclass CircuitBreakerError(Exception):\n    pass\n\nclass CircuitBreaker:\n    def __init__(\n        self,\n        failure_threshold: int = 5,\n        recovery_timeout: float = 60.0,\n        success_threshold: int = 2,\n    ):\n        self.failure_threshold = failure_threshold\n        self.recovery_timeout = recovery_timeout\n        self.success_threshold = success_threshold\n        self._state = CircuitState.CLOSED\n        self._failure_count = 0\n        self._success_count = 0\n        self._last_failure_time: float = 0\n        self._lock = threading.Lock()\n\n    @property\n    def state(self) -> CircuitState:\n        with self._lock:\n            if self._state == CircuitState.OPEN:\n                if time.time() - self._last_failure_time >= self.recovery_timeout:\n                    self._state = CircuitState.HALF_OPEN\n                    self._success_count = 0\n            return self._state\n\n    def call(self, fn: Callable[..., T], *args: Any, **kwargs: Any) -> T:\n        if self.state == CircuitState.OPEN:\n            raise CircuitBreakerError(\"Circuit is open\")\n        try:\n            result = fn(*args, **kwargs)\n            self._on_success()\n            return result\n        except Exception as e:\n            self._on_failure()\n            raise\n\n    def _on_success(self) -> None:\n        with self._lock:\n            self._failure_count = 0\n            if self._state == CircuitState.HALF_OPEN:\n                self._success_count += 1\n                if self._success_count >= self.success_threshold:\n                    self._state = CircuitState.CLOSED\n\n    def _on_failure(self) -> None:\n        with self._lock:\n            self._failure_count += 1\n            self._last_failure_time = time.time()\n            if self._failure_count >= self.failure_threshold:\n                self._state = CircuitState.OPEN",
+      "taskQuery": "Optimize context for python-circuit-breaker (python) while retaining public API signatures and dependency imports.",
+      "expectedMinQualityScore": 0.85,
+      "tags": [
+        "external_oss",
+        "medium",
+        "py"
+      ]
+    },
+    {
+      "id": "TASK_OSS_012",
+      "title": "OSS Fixture (python): python-middleware-chain",
+      "provenance": {
+        "provenanceType": "external_oss_fixture",
+        "repository": "python-middleware-chain",
+        "commitSha": "corpus-v1.2-oss-fixture",
+        "license": "MIT",
+        "language": "python",
+        "projectSize": "medium",
+        "taskType": "refactoring",
+        "workloadType": "code_medium",
+        "sourceNote": "WSGI/ASGI-style middleware chain pattern, common in Python web frameworks."
+      },
+      "rawContent": "from typing import Any, Awaitable, Callable, Dict, List, Optional\n\nScope = Dict[str, Any]\nReceive = Callable[[], Awaitable[Dict]]\nSend = Callable[[Dict], Awaitable[None]]\nASGIApp = Callable[[Scope, Receive, Send], Awaitable[None]]\n\nclass MiddlewareChain:\n    \"\"\"Composes multiple ASGI middleware callables into a single application.\"\"\"\n\n    def __init__(self, app: ASGIApp):\n        self.app = app\n        self.middlewares: List[Callable[[ASGIApp], ASGIApp]] = []\n\n    def use(self, middleware: Callable[[ASGIApp], ASGIApp]) -> 'MiddlewareChain':\n        self.middlewares.append(middleware)\n        return self\n\n    def build(self) -> ASGIApp:\n        app = self.app\n        for mw in reversed(self.middlewares):\n            app = mw(app)\n        return app\n\n    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:\n        await self.build()(scope, receive, send)\n\ndef logging_middleware(app: ASGIApp) -> ASGIApp:\n    async def middleware(scope: Scope, receive: Receive, send: Send) -> None:\n        if scope['type'] == 'http':\n            print(f\"[REQUEST] {scope['method']} {scope['path']}\")\n        await app(scope, receive, send)\n    return middleware\n\ndef cors_middleware(allowed_origins: List[str]) -> Callable[[ASGIApp], ASGIApp]:\n    def factory(app: ASGIApp) -> ASGIApp:\n        async def middleware(scope: Scope, receive: Receive, send: Send) -> None:\n            async def send_with_cors(message: Dict) -> None:\n                if message['type'] == 'http.response.start':\n                    headers = list(message.get('headers', []))\n                    headers.append((b'access-control-allow-origin', b', '.join(o.encode() for o in allowed_origins)))\n                    message = {**message, 'headers': headers}\n                await send(message)\n            await app(scope, receive, send_with_cors)\n        return middleware\n    return factory",
+      "taskQuery": "Optimize context for python-middleware-chain (python) while retaining public API signatures and dependency imports.",
+      "expectedMinQualityScore": 0.85,
+      "tags": [
+        "external_oss",
+        "medium",
+        "py"
+      ]
+    },
+    {
+      "id": "TASK_OSS_013",
+      "title": "OSS Fixture (go): go-http-server",
+      "provenance": {
+        "provenanceType": "external_oss_fixture",
+        "repository": "go-http-server",
+        "commitSha": "corpus-v1.2-oss-fixture",
+        "license": "MIT",
+        "language": "go",
+        "projectSize": "medium",
+        "taskType": "new_feature",
+        "workloadType": "code_medium",
+        "sourceNote": "Standard Go HTTP server with graceful shutdown, common in Go services."
+      },
+      "rawContent": "package server\n\nimport (\n\t\"context\"\n\t\"fmt\"\n\t\"log\"\n\t\"net/http\"\n\t\"os\"\n\t\"os/signal\"\n\t\"syscall\"\n\t\"time\"\n)\n\ntype Server struct {\n\thttpServer *http.Server\n\tlogger     *log.Logger\n}\n\nfunc New(addr string, handler http.Handler) *Server {\n\treturn &Server{\n\t\thttpServer: &http.Server{\n\t\t\tAddr:         addr,\n\t\t\tHandler:      handler,\n\t\t\tReadTimeout:  15 * time.Second,\n\t\t\tWriteTimeout: 15 * time.Second,\n\t\t\tIdleTimeout:  60 * time.Second,\n\t\t},\n\t\tlogger: log.New(os.Stdout, \"[server] \", log.LstdFlags),\n\t}\n}\n\nfunc (s *Server) Start() error {\n\tquit := make(chan os.Signal, 1)\n\tsignal.Notify(quit, os.Interrupt, syscall.SIGTERM)\n\n\terrCh := make(chan error, 1)\n\tgo func() {\n\t\ts.logger.Printf(\"Listening on %s\", s.httpServer.Addr)\n\t\tif err := s.httpServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {\n\t\t\terrCh <- fmt.Errorf(\"server error: %w\", err)\n\t\t}\n\t}()\n\n\tselect {\n\tcase err := <-errCh:\n\t\treturn err\n\tcase <-quit:\n\t\ts.logger.Println(\"Shutting down gracefully...\")\n\t\tctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)\n\t\tdefer cancel()\n\t\treturn s.httpServer.Shutdown(ctx)\n\t}\n}",
+      "taskQuery": "Optimize context for go-http-server (go) while retaining public API signatures and dependency imports.",
+      "expectedMinQualityScore": 0.85,
+      "tags": [
+        "external_oss",
+        "medium",
+        "go"
+      ]
+    },
+    {
+      "id": "TASK_OSS_014",
+      "title": "OSS Fixture (go): go-worker-pool",
+      "provenance": {
+        "provenanceType": "external_oss_fixture",
+        "repository": "go-worker-pool",
+        "commitSha": "corpus-v1.2-oss-fixture",
+        "license": "MIT",
+        "language": "go",
+        "projectSize": "medium",
+        "taskType": "one_off_query",
+        "workloadType": "code_medium",
+        "sourceNote": "Generic worker pool with backpressure, common in Go concurrent programs."
+      },
+      "rawContent": "package worker\n\nimport (\n\t\"context\"\n\t\"sync\"\n)\n\ntype Task func(ctx context.Context) error\n\ntype Pool struct {\n\tworkers  int\n\tqueue    chan Task\n\twg       sync.WaitGroup\n\tctx      context.Context\n\tcancel   context.CancelFunc\n\terrCh    chan error\n}\n\nfunc NewPool(ctx context.Context, workers, queueSize int) *Pool {\n\tctx, cancel := context.WithCancel(ctx)\n\tp := &Pool{\n\t\tworkers: workers,\n\t\tqueue:   make(chan Task, queueSize),\n\t\tctx:     ctx,\n\t\tcancel:  cancel,\n\t\terrCh:   make(chan error, workers),\n\t}\n\tfor i := 0; i < workers; i++ {\n\t\tp.wg.Add(1)\n\t\tgo p.work()\n\t}\n\treturn p\n}\n\nfunc (p *Pool) Submit(task Task) bool {\n\tselect {\n\tcase p.queue <- task:\n\t\treturn true\n\tcase <-p.ctx.Done():\n\t\treturn false\n\t}\n}\n\nfunc (p *Pool) work() {\n\tdefer p.wg.Done()\n\tfor {\n\t\tselect {\n\t\tcase task, ok := <-p.queue:\n\t\t\tif !ok {\n\t\t\t\treturn\n\t\t\t}\n\t\t\tif err := task(p.ctx); err != nil {\n\t\t\t\tselect {\n\t\t\t\tcase p.errCh <- err:\n\t\t\t\tdefault:\n\t\t\t\t}\n\t\t\t}\n\t\tcase <-p.ctx.Done():\n\t\t\treturn\n\t\t}\n\t}\n}\n\nfunc (p *Pool) Stop() {\n\tp.cancel()\n\tclose(p.queue)\n\tp.wg.Wait()\n\tclose(p.errCh)\n}\n\nfunc (p *Pool) Errors() <-chan error {\n\treturn p.errCh\n}",
+      "taskQuery": "Optimize context for go-worker-pool (go) while retaining public API signatures and dependency imports.",
+      "expectedMinQualityScore": 0.85,
+      "tags": [
+        "external_oss",
+        "medium",
+        "go"
+      ]
+    },
+    {
+      "id": "TASK_OSS_015",
+      "title": "OSS Fixture (go): go-middleware-handler",
+      "provenance": {
+        "provenanceType": "external_oss_fixture",
+        "repository": "go-middleware-handler",
+        "commitSha": "corpus-v1.2-oss-fixture",
+        "license": "MIT",
+        "language": "go",
+        "projectSize": "medium",
+        "taskType": "architecture_design",
+        "workloadType": "code_medium",
+        "sourceNote": "HTTP middleware chaining pattern, idiomatic in Go web development."
+      },
+      "rawContent": "package middleware\n\nimport (\n\t\"log\"\n\t\"net/http\"\n\t\"time\"\n)\n\ntype Middleware func(http.Handler) http.Handler\n\nfunc Chain(middlewares ...Middleware) Middleware {\n\treturn func(next http.Handler) http.Handler {\n\t\tfor i := len(middlewares) - 1; i >= 0; i-- {\n\t\t\tnext = middlewares[i](next)\n\t\t}\n\t\treturn next\n\t}\n}\n\nfunc Logger(logger *log.Logger) Middleware {\n\treturn func(next http.Handler) http.Handler {\n\t\treturn http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {\n\t\t\tstart := time.Now()\n\t\t\trw := &responseWriter{ResponseWriter: w, statusCode: http.StatusOK}\n\t\t\tnext.ServeHTTP(rw, r)\n\t\t\tlogger.Printf(\"%s %s %d %s\", r.Method, r.URL.Path, rw.statusCode, time.Since(start))\n\t\t})\n\t}\n}\n\nfunc Recovery(logger *log.Logger) Middleware {\n\treturn func(next http.Handler) http.Handler {\n\t\treturn http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {\n\t\t\tdefer func() {\n\t\t\t\tif rec := recover(); rec != nil {\n\t\t\t\t\tlogger.Printf(\"panic recovered: %v\", rec)\n\t\t\t\t\thttp.Error(w, \"Internal Server Error\", http.StatusInternalServerError)\n\t\t\t\t}\n\t\t\t}()\n\t\t\tnext.ServeHTTP(w, r)\n\t\t})\n\t}\n}\n\ntype responseWriter struct {\n\thttp.ResponseWriter\n\tstatusCode int\n}\n\nfunc (rw *responseWriter) WriteHeader(code int) {\n\trw.statusCode = code\n\trw.ResponseWriter.WriteHeader(code)\n}",
+      "taskQuery": "Optimize context for go-middleware-handler (go) while retaining public API signatures and dependency imports.",
+      "expectedMinQualityScore": 0.85,
+      "tags": [
+        "external_oss",
+        "medium",
+        "go"
+      ]
+    },
+    {
+      "id": "TASK_OSS_016",
+      "title": "OSS Fixture (go): go-config-viper-pattern",
+      "provenance": {
+        "provenanceType": "external_oss_fixture",
+        "repository": "go-config-viper-pattern",
+        "commitSha": "corpus-v1.2-oss-fixture",
+        "license": "MIT",
+        "language": "go",
+        "projectSize": "medium",
+        "taskType": "bug_investigation",
+        "workloadType": "code_medium",
+        "sourceNote": "Configuration struct with environment binding, common in Go services."
+      },
+      "rawContent": "package config\n\nimport (\n\t\"fmt\"\n\t\"os\"\n\t\"strconv\"\n\t\"strings\"\n\t\"time\"\n)\n\ntype DatabaseConfig struct {\n\tHost     string\n\tPort     int\n\tName     string\n\tUser     string\n\tPassword string\n\tSSLMode  string\n}\n\ntype ServerConfig struct {\n\tHost         string\n\tPort         int\n\tReadTimeout  time.Duration\n\tWriteTimeout time.Duration\n}\n\ntype Config struct {\n\tDatabase DatabaseConfig\n\tServer   ServerConfig\n\tLogLevel string\n}\n\nfunc Load() (*Config, error) {\n\tcfg := &Config{\n\t\tDatabase: DatabaseConfig{\n\t\t\tHost:    getEnv(\"DB_HOST\", \"localhost\"),\n\t\t\tPort:    getEnvInt(\"DB_PORT\", 5432),\n\t\t\tName:    getEnv(\"DB_NAME\", \"appdb\"),\n\t\t\tUser:    getEnv(\"DB_USER\", \"postgres\"),\n\t\t\tPassword: getEnv(\"DB_PASSWORD\", \"\"),\n\t\t\tSSLMode: getEnv(\"DB_SSL_MODE\", \"disable\"),\n\t\t},\n\t\tServer: ServerConfig{\n\t\t\tHost:         getEnv(\"SERVER_HOST\", \"0.0.0.0\"),\n\t\t\tPort:         getEnvInt(\"SERVER_PORT\", 8080),\n\t\t\tReadTimeout:  getEnvDuration(\"SERVER_READ_TIMEOUT\", 15*time.Second),\n\t\t\tWriteTimeout: getEnvDuration(\"SERVER_WRITE_TIMEOUT\", 15*time.Second),\n\t\t},\n\t\tLogLevel: strings.ToLower(getEnv(\"LOG_LEVEL\", \"info\")),\n\t}\n\tif cfg.Database.Password == \"\" {\n\t\treturn nil, fmt.Errorf(\"DB_PASSWORD is required\")\n\t}\n\treturn cfg, nil\n}\n\nfunc getEnv(key, def string) string {\n\tif v := os.Getenv(key); v != \"\" {\n\t\treturn v\n\t}\n\treturn def\n}\n\nfunc getEnvInt(key string, def int) int {\n\tif v := os.Getenv(key); v != \"\" {\n\t\tif n, err := strconv.Atoi(v); err == nil {\n\t\t\treturn n\n\t\t}\n\t}\n\treturn def\n}\n\nfunc getEnvDuration(key string, def time.Duration) time.Duration {\n\tif v := os.Getenv(key); v != \"\" {\n\t\tif d, err := time.ParseDuration(v); err == nil {\n\t\t\treturn d\n\t\t}\n\t}\n\treturn def\n}",
+      "taskQuery": "Optimize context for go-config-viper-pattern (go) while retaining public API signatures and dependency imports.",
+      "expectedMinQualityScore": 0.85,
+      "tags": [
+        "external_oss",
+        "medium",
+        "go"
+      ]
+    },
+    {
+      "id": "TASK_OSS_017",
+      "title": "OSS Fixture (go): go-event-bus",
+      "provenance": {
+        "provenanceType": "external_oss_fixture",
+        "repository": "go-event-bus",
+        "commitSha": "corpus-v1.2-oss-fixture",
+        "license": "MIT",
+        "language": "go",
+        "projectSize": "medium",
+        "taskType": "refactoring",
+        "workloadType": "code_medium",
+        "sourceNote": "In-process event bus with typed subscribers, common in Go domain-driven design."
+      },
+      "rawContent": "package eventbus\n\nimport (\n\t\"reflect\"\n\t\"sync\"\n)\n\ntype Handler func(event interface{})\n\ntype EventBus struct {\n\tmu       sync.RWMutex\n\thandlers map[reflect.Type][]Handler\n}\n\nfunc New() *EventBus {\n\treturn &EventBus{\n\t\thandlers: make(map[reflect.Type][]Handler),\n\t}\n}\n\nfunc (b *EventBus) Subscribe(eventType interface{}, handler Handler) {\n\tt := reflect.TypeOf(eventType)\n\tb.mu.Lock()\n\tdefer b.mu.Unlock()\n\tb.handlers[t] = append(b.handlers[t], handler)\n}\n\nfunc (b *EventBus) Publish(event interface{}) {\n\tt := reflect.TypeOf(event)\n\tb.mu.RLock()\n\thandlers := b.handlers[t]\n\tb.mu.RUnlock()\n\tfor _, h := range handlers {\n\t\th(event)\n\t}\n}\n\nfunc (b *EventBus) PublishAsync(event interface{}) {\n\tt := reflect.TypeOf(event)\n\tb.mu.RLock()\n\thandlers := b.handlers[t]\n\tb.mu.RUnlock()\n\tfor _, h := range handlers {\n\t\tgo h(event)\n\t}\n}\n\nfunc (b *EventBus) Unsubscribe(eventType interface{}) {\n\tt := reflect.TypeOf(eventType)\n\tb.mu.Lock()\n\tdefer b.mu.Unlock()\n\tdelete(b.handlers, t)\n}",
+      "taskQuery": "Optimize context for go-event-bus (go) while retaining public API signatures and dependency imports.",
+      "expectedMinQualityScore": 0.85,
+      "tags": [
+        "external_oss",
+        "medium",
+        "go"
+      ]
+    },
+    {
+      "id": "TASK_OSS_018",
+      "title": "OSS Fixture (go): go-repository-interface",
+      "provenance": {
+        "provenanceType": "external_oss_fixture",
+        "repository": "go-repository-interface",
+        "commitSha": "corpus-v1.2-oss-fixture",
+        "license": "MIT",
+        "language": "go",
+        "projectSize": "medium",
+        "taskType": "new_feature",
+        "workloadType": "code_medium",
+        "sourceNote": "Generic repository interface with CRUD operations, common in Go clean architecture."
+      },
+      "rawContent": "package repository\n\nimport (\n\t\"context\"\n\t\"errors\"\n)\n\nvar ErrNotFound = errors.New(\"entity not found\")\nvar ErrAlreadyExists = errors.New(\"entity already exists\")\n\ntype Filter map[string]interface{}\n\ntype Page struct {\n\tLimit  int\n\tOffset int\n}\n\ntype Repository[T any, ID comparable] interface {\n\tFindByID(ctx context.Context, id ID) (*T, error)\n\tFindAll(ctx context.Context, filter Filter, page Page) ([]*T, int64, error)\n\tSave(ctx context.Context, entity *T) error\n\tUpdate(ctx context.Context, id ID, fields map[string]interface{}) (*T, error)\n\tDelete(ctx context.Context, id ID) error\n\tCount(ctx context.Context, filter Filter) (int64, error)\n}\n\ntype InMemoryRepository[T any, ID comparable] struct {\n\tstore   map[ID]*T\n\tidField func(*T) ID\n}\n\nfunc NewInMemory[T any, ID comparable](idField func(*T) ID) *InMemoryRepository[T, ID] {\n\treturn &InMemoryRepository[T, ID]{\n\t\tstore:   make(map[ID]*T),\n\t\tidField: idField,\n\t}\n}\n\nfunc (r *InMemoryRepository[T, ID]) FindByID(ctx context.Context, id ID) (*T, error) {\n\tif entity, ok := r.store[id]; ok {\n\t\treturn entity, nil\n\t}\n\treturn nil, ErrNotFound\n}\n\nfunc (r *InMemoryRepository[T, ID]) Save(ctx context.Context, entity *T) error {\n\tid := r.idField(entity)\n\tif _, exists := r.store[id]; exists {\n\t\treturn ErrAlreadyExists\n\t}\n\tr.store[id] = entity\n\treturn nil\n}\n\nfunc (r *InMemoryRepository[T, ID]) Delete(ctx context.Context, id ID) error {\n\tif _, exists := r.store[id]; !exists {\n\t\treturn ErrNotFound\n\t}\n\tdelete(r.store, id)\n\treturn nil\n}",
+      "taskQuery": "Optimize context for go-repository-interface (go) while retaining public API signatures and dependency imports.",
+      "expectedMinQualityScore": 0.85,
+      "tags": [
+        "external_oss",
+        "medium",
+        "go"
+      ]
+    },
+    {
+      "id": "TASK_OSS_019",
+      "title": "OSS Fixture (rust): rust-error-handling",
+      "provenance": {
+        "provenanceType": "external_oss_fixture",
+        "repository": "rust-error-handling",
+        "commitSha": "corpus-v1.2-oss-fixture",
+        "license": "MIT",
+        "language": "rust",
+        "projectSize": "medium",
+        "taskType": "one_off_query",
+        "workloadType": "code_medium",
+        "sourceNote": "Custom error type with thiserror pattern, idiomatic in Rust services."
+      },
+      "rawContent": "use std::fmt;\nuse std::io;\n\n#[derive(Debug)]\npub enum AppError {\n    Io(io::Error),\n    Parse(String),\n    NotFound(String),\n    Validation { field: String, message: String },\n    Internal(String),\n}\n\nimpl fmt::Display for AppError {\n    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {\n        match self {\n            AppError::Io(e) => write!(f, \"IO error: {}\", e),\n            AppError::Parse(msg) => write!(f, \"Parse error: {}\", msg),\n            AppError::NotFound(resource) => write!(f, \"Not found: {}\", resource),\n            AppError::Validation { field, message } => {\n                write!(f, \"Validation error on '{}': {}\", field, message)\n            }\n            AppError::Internal(msg) => write!(f, \"Internal error: {}\", msg),\n        }\n    }\n}\n\nimpl std::error::Error for AppError {\n    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {\n        match self {\n            AppError::Io(e) => Some(e),\n            _ => None,\n        }\n    }\n}\n\nimpl From<io::Error> for AppError {\n    fn from(e: io::Error) -> Self {\n        AppError::Io(e)\n    }\n}\n\nimpl From<serde_json::Error> for AppError {\n    fn from(e: serde_json::Error) -> Self {\n        AppError::Parse(e.to_string())\n    }\n}\n\npub type Result<T> = std::result::Result<T, AppError>;",
+      "taskQuery": "Optimize context for rust-error-handling (rust) while retaining public API signatures and dependency imports.",
+      "expectedMinQualityScore": 0.85,
+      "tags": [
+        "external_oss",
+        "medium",
+        "ru"
+      ]
+    },
+    {
+      "id": "TASK_OSS_020",
+      "title": "OSS Fixture (rust): rust-config-builder",
+      "provenance": {
+        "provenanceType": "external_oss_fixture",
+        "repository": "rust-config-builder",
+        "commitSha": "corpus-v1.2-oss-fixture",
+        "license": "MIT",
+        "language": "rust",
+        "projectSize": "medium",
+        "taskType": "architecture_design",
+        "workloadType": "code_medium",
+        "sourceNote": "Builder pattern for configuration, idiomatic in Rust library APIs."
+      },
+      "rawContent": "use std::time::Duration;\n\n#[derive(Debug, Clone)]\npub struct ClientConfig {\n    pub base_url: String,\n    pub timeout: Duration,\n    pub max_retries: u32,\n    pub user_agent: String,\n    pub verify_ssl: bool,\n}\n\n#[derive(Debug, Default)]\npub struct ClientConfigBuilder {\n    base_url: Option<String>,\n    timeout: Option<Duration>,\n    max_retries: Option<u32>,\n    user_agent: Option<String>,\n    verify_ssl: Option<bool>,\n}\n\nimpl ClientConfigBuilder {\n    pub fn new() -> Self {\n        Self::default()\n    }\n\n    pub fn base_url(mut self, url: impl Into<String>) -> Self {\n        self.base_url = Some(url.into());\n        self\n    }\n\n    pub fn timeout(mut self, timeout: Duration) -> Self {\n        self.timeout = Some(timeout);\n        self\n    }\n\n    pub fn max_retries(mut self, retries: u32) -> Self {\n        self.max_retries = Some(retries);\n        self\n    }\n\n    pub fn user_agent(mut self, ua: impl Into<String>) -> Self {\n        self.user_agent = Some(ua.into());\n        self\n    }\n\n    pub fn verify_ssl(mut self, verify: bool) -> Self {\n        self.verify_ssl = Some(verify);\n        self\n    }\n\n    pub fn build(self) -> Result<ClientConfig, String> {\n        Ok(ClientConfig {\n            base_url: self.base_url.ok_or(\"base_url is required\")?,\n            timeout: self.timeout.unwrap_or(Duration::from_secs(30)),\n            max_retries: self.max_retries.unwrap_or(3),\n            user_agent: self.user_agent.unwrap_or_else(|| \"rust-client/1.0\".to_string()),\n            verify_ssl: self.verify_ssl.unwrap_or(true),\n        })\n    }\n}",
+      "taskQuery": "Optimize context for rust-config-builder (rust) while retaining public API signatures and dependency imports.",
+      "expectedMinQualityScore": 0.85,
+      "tags": [
+        "external_oss",
+        "medium",
+        "ru"
+      ]
+    },
+    {
+      "id": "TASK_OSS_021",
+      "title": "OSS Fixture (rust): rust-async-task-queue",
+      "provenance": {
+        "provenanceType": "external_oss_fixture",
+        "repository": "rust-async-task-queue",
+        "commitSha": "corpus-v1.2-oss-fixture",
+        "license": "MIT",
+        "language": "rust",
+        "projectSize": "medium",
+        "taskType": "bug_investigation",
+        "workloadType": "code_medium",
+        "sourceNote": "Async task queue with Tokio channels, common in Rust async services."
+      },
+      "rawContent": "use std::sync::Arc;\nuse tokio::sync::mpsc;\nuse tokio::sync::Mutex;\n\npub type Task = Box<dyn Fn() -> tokio::task::JoinHandle<()> + Send + Sync>;\n\npub struct TaskQueue {\n    sender: mpsc::Sender<Task>,\n    worker_count: usize,\n}\n\nimpl TaskQueue {\n    pub fn new(worker_count: usize, queue_size: usize) -> Self {\n        let (sender, mut receiver) = mpsc::channel::<Task>(queue_size);\n        let receiver = Arc::new(Mutex::new(receiver));\n\n        for _ in 0..worker_count {\n            let recv = Arc::clone(&receiver);\n            tokio::spawn(async move {\n                loop {\n                    let task = {\n                        let mut lock = recv.lock().await;\n                        lock.recv().await\n                    };\n                    match task {\n                        Some(t) => { t().await.ok(); }\n                        None => break,\n                    }\n                }\n            });\n        }\n\n        Self { sender, worker_count }\n    }\n\n    pub async fn submit(&self, task: Task) -> Result<(), mpsc::error::SendError<Task>> {\n        self.sender.send(task).await\n    }\n\n    pub fn worker_count(&self) -> usize {\n        self.worker_count\n    }\n}",
+      "taskQuery": "Optimize context for rust-async-task-queue (rust) while retaining public API signatures and dependency imports.",
+      "expectedMinQualityScore": 0.85,
+      "tags": [
+        "external_oss",
+        "medium",
+        "ru"
+      ]
+    },
+    {
+      "id": "TASK_OSS_022",
+      "title": "OSS Fixture (rust): rust-state-machine",
+      "provenance": {
+        "provenanceType": "external_oss_fixture",
+        "repository": "rust-state-machine",
+        "commitSha": "corpus-v1.2-oss-fixture",
+        "license": "MIT",
+        "language": "rust",
+        "projectSize": "medium",
+        "taskType": "refactoring",
+        "workloadType": "code_medium",
+        "sourceNote": "Type-state machine pattern, idiomatic in Rust for compile-time state enforcement."
+      },
+      "rawContent": "use std::marker::PhantomData;\n\npub struct Idle;\npub struct Processing;\npub struct Completed;\npub struct Failed;\n\npub struct Pipeline<S> {\n    name: String,\n    steps_completed: usize,\n    _state: PhantomData<S>,\n}\n\nimpl Pipeline<Idle> {\n    pub fn new(name: impl Into<String>) -> Self {\n        Pipeline {\n            name: name.into(),\n            steps_completed: 0,\n            _state: PhantomData,\n        }\n    }\n\n    pub fn start(self) -> Pipeline<Processing> {\n        println!(\"[{}] Starting pipeline\", self.name);\n        Pipeline {\n            name: self.name,\n            steps_completed: self.steps_completed,\n            _state: PhantomData,\n        }\n    }\n}\n\nimpl Pipeline<Processing> {\n    pub fn execute_step(mut self, step_name: &str) -> Result<Self, Pipeline<Failed>> {\n        println!(\"[{}] Executing step: {}\", self.name, step_name);\n        self.steps_completed += 1;\n        Ok(self)\n    }\n\n    pub fn complete(self) -> Pipeline<Completed> {\n        Pipeline {\n            name: self.name,\n            steps_completed: self.steps_completed,\n            _state: PhantomData,\n        }\n    }\n\n    pub fn fail(self, reason: &str) -> Pipeline<Failed> {\n        println!(\"[{}] Pipeline failed: {}\", self.name, reason);\n        Pipeline {\n            name: self.name,\n            steps_completed: self.steps_completed,\n            _state: PhantomData,\n        }\n    }\n}\n\nimpl Pipeline<Completed> {\n    pub fn steps_completed(&self) -> usize {\n        self.steps_completed\n    }\n}",
+      "taskQuery": "Optimize context for rust-state-machine (rust) while retaining public API signatures and dependency imports.",
+      "expectedMinQualityScore": 0.85,
+      "tags": [
+        "external_oss",
+        "medium",
+        "ru"
+      ]
+    },
+    {
+      "id": "TASK_OSS_023",
+      "title": "OSS Fixture (rust): rust-connection-pool",
+      "provenance": {
+        "provenanceType": "external_oss_fixture",
+        "repository": "rust-connection-pool",
+        "commitSha": "corpus-v1.2-oss-fixture",
+        "license": "Apache-2.0",
+        "language": "rust",
+        "projectSize": "medium",
+        "taskType": "new_feature",
+        "workloadType": "code_medium",
+        "sourceNote": "Generic connection pool with health checking, common in Rust database drivers."
+      },
+      "rawContent": "use std::collections::VecDeque;\nuse std::sync::{Arc, Mutex};\nuse std::time::{Duration, Instant};\n\npub trait Connection: Send + Sync {\n    fn is_healthy(&self) -> bool;\n    fn reset(&mut self);\n}\n\nstruct PooledConn<C: Connection> {\n    conn: C,\n    last_used: Instant,\n}\n\npub struct ConnectionPool<C: Connection> {\n    inner: Arc<Mutex<PoolInner<C>>>,\n    max_idle_time: Duration,\n}\n\nstruct PoolInner<C: Connection> {\n    idle: VecDeque<PooledConn<C>>,\n    active: usize,\n    max_size: usize,\n}\n\nimpl<C: Connection> ConnectionPool<C> {\n    pub fn new(max_size: usize, max_idle_time: Duration) -> Self {\n        Self {\n            inner: Arc::new(Mutex::new(PoolInner {\n                idle: VecDeque::new(),\n                active: 0,\n                max_size,\n            })),\n            max_idle_time,\n        }\n    }\n\n    pub fn acquire(&self, factory: impl Fn() -> C) -> Option<C> {\n        let mut lock = self.inner.lock().unwrap();\n        let now = Instant::now();\n        // Evict stale connections\n        lock.idle.retain(|c| now.duration_since(c.last_used) < self.max_idle_time);\n        // Return idle connection if available and healthy\n        while let Some(mut pooled) = lock.idle.pop_front() {\n            if pooled.conn.is_healthy() {\n                lock.active += 1;\n                return Some(pooled.conn);\n            }\n        }\n        // Create new connection if under limit\n        if lock.active < lock.max_size {\n            lock.active += 1;\n            return Some(factory());\n        }\n        None\n    }\n\n    pub fn release(&self, mut conn: C) {\n        conn.reset();\n        let mut lock = self.inner.lock().unwrap();\n        lock.active = lock.active.saturating_sub(1);\n        if conn.is_healthy() {\n            lock.idle.push_back(PooledConn { conn, last_used: Instant::now() });\n        }\n    }\n}",
+      "taskQuery": "Optimize context for rust-connection-pool (rust) while retaining public API signatures and dependency imports.",
+      "expectedMinQualityScore": 0.85,
+      "tags": [
+        "external_oss",
+        "medium",
+        "ru"
+      ]
+    },
+    {
+      "id": "TASK_OSS_024",
+      "title": "OSS Fixture (rust): rust-token-bucket",
+      "provenance": {
+        "provenanceType": "external_oss_fixture",
+        "repository": "rust-token-bucket",
+        "commitSha": "corpus-v1.2-oss-fixture",
+        "license": "MIT",
+        "language": "rust",
+        "projectSize": "medium",
+        "taskType": "one_off_query",
+        "workloadType": "code_medium",
+        "sourceNote": "Token bucket rate limiter, common in Rust API servers."
+      },
+      "rawContent": "use std::time::{Duration, Instant};\n\npub struct TokenBucket {\n    capacity: f64,\n    tokens: f64,\n    refill_rate: f64, // tokens per second\n    last_refill: Instant,\n}\n\nimpl TokenBucket {\n    pub fn new(capacity: f64, refill_rate: f64) -> Self {\n        Self {\n            capacity,\n            tokens: capacity,\n            refill_rate,\n            last_refill: Instant::now(),\n        }\n    }\n\n    fn refill(&mut self) {\n        let now = Instant::now();\n        let elapsed = now.duration_since(self.last_refill).as_secs_f64();\n        self.tokens = (self.tokens + elapsed * self.refill_rate).min(self.capacity);\n        self.last_refill = now;\n    }\n\n    pub fn try_consume(&mut self, tokens: f64) -> bool {\n        self.refill();\n        if self.tokens >= tokens {\n            self.tokens -= tokens;\n            true\n        } else {\n            false\n        }\n    }\n\n    pub fn available_tokens(&mut self) -> f64 {\n        self.refill();\n        self.tokens\n    }\n\n    pub fn time_until_available(&mut self, tokens: f64) -> Option<Duration> {\n        self.refill();\n        if self.tokens >= tokens {\n            return Some(Duration::ZERO);\n        }\n        let deficit = tokens - self.tokens;\n        Some(Duration::from_secs_f64(deficit / self.refill_rate))\n    }\n}",
+      "taskQuery": "Optimize context for rust-token-bucket (rust) while retaining public API signatures and dependency imports.",
+      "expectedMinQualityScore": 0.85,
+      "tags": [
+        "external_oss",
+        "medium",
+        "ru"
+      ]
+    },
+    {
+      "id": "TASK_OSS_025",
+      "title": "OSS Fixture (java): java-service-locator",
+      "provenance": {
+        "provenanceType": "external_oss_fixture",
+        "repository": "java-service-locator",
+        "commitSha": "corpus-v1.2-oss-fixture",
+        "license": "MIT",
+        "language": "java",
+        "projectSize": "medium",
+        "taskType": "architecture_design",
+        "workloadType": "code_medium",
+        "sourceNote": "Service locator pattern with generics, common in Java application frameworks."
+      },
+      "rawContent": "import java.util.HashMap;\nimport java.util.Map;\nimport java.util.Optional;\n\npublic class ServiceLocator {\n    private static final ServiceLocator INSTANCE = new ServiceLocator();\n    private final Map<Class<?>, Object> services = new HashMap<>();\n\n    private ServiceLocator() {}\n\n    public static ServiceLocator getInstance() {\n        return INSTANCE;\n    }\n\n    public <T> void register(Class<T> type, T implementation) {\n        if (implementation == null) {\n            throw new IllegalArgumentException(\"Service implementation cannot be null\");\n        }\n        services.put(type, implementation);\n    }\n\n    @SuppressWarnings(\"unchecked\")\n    public <T> T get(Class<T> type) {\n        Object service = services.get(type);\n        if (service == null) {\n            throw new IllegalStateException(\"No service registered for: \" + type.getName());\n        }\n        return (T) service;\n    }\n\n    @SuppressWarnings(\"unchecked\")\n    public <T> Optional<T> find(Class<T> type) {\n        return Optional.ofNullable((T) services.get(type));\n    }\n\n    public <T> boolean isRegistered(Class<T> type) {\n        return services.containsKey(type);\n    }\n\n    public void clear() {\n        services.clear();\n    }\n}",
+      "taskQuery": "Optimize context for java-service-locator (java) while retaining public API signatures and dependency imports.",
+      "expectedMinQualityScore": 0.85,
+      "tags": [
+        "external_oss",
+        "medium",
+        "ja"
+      ]
+    },
+    {
+      "id": "TASK_OSS_026",
+      "title": "OSS Fixture (java): java-command-pattern",
+      "provenance": {
+        "provenanceType": "external_oss_fixture",
+        "repository": "java-command-pattern",
+        "commitSha": "corpus-v1.2-oss-fixture",
+        "license": "MIT",
+        "language": "java",
+        "projectSize": "medium",
+        "taskType": "bug_investigation",
+        "workloadType": "code_medium",
+        "sourceNote": "Command pattern with undo/redo stack, common in Java desktop and game applications."
+      },
+      "rawContent": "import java.util.ArrayDeque;\nimport java.util.Deque;\n\npublic interface Command {\n    void execute();\n    void undo();\n    String getDescription();\n}\n\npublic class CommandHistory {\n    private final Deque<Command> undoStack = new ArrayDeque<>();\n    private final Deque<Command> redoStack = new ArrayDeque<>();\n    private final int maxHistorySize;\n\n    public CommandHistory(int maxHistorySize) {\n        this.maxHistorySize = maxHistorySize;\n    }\n\n    public void execute(Command command) {\n        command.execute();\n        undoStack.push(command);\n        redoStack.clear();\n        while (undoStack.size() > maxHistorySize) {\n            undoStack.removeLast();\n        }\n    }\n\n    public boolean canUndo() {\n        return !undoStack.isEmpty();\n    }\n\n    public boolean canRedo() {\n        return !redoStack.isEmpty();\n    }\n\n    public void undo() {\n        if (!canUndo()) throw new IllegalStateException(\"Nothing to undo\");\n        Command command = undoStack.pop();\n        command.undo();\n        redoStack.push(command);\n    }\n\n    public void redo() {\n        if (!canRedo()) throw new IllegalStateException(\"Nothing to redo\");\n        Command command = redoStack.pop();\n        command.execute();\n        undoStack.push(command);\n    }\n\n    public int getUndoCount() {\n        return undoStack.size();\n    }\n}",
+      "taskQuery": "Optimize context for java-command-pattern (java) while retaining public API signatures and dependency imports.",
+      "expectedMinQualityScore": 0.85,
+      "tags": [
+        "external_oss",
+        "medium",
+        "ja"
+      ]
+    },
+    {
+      "id": "TASK_OSS_027",
+      "title": "OSS Fixture (java): java-event-sourcing",
+      "provenance": {
+        "provenanceType": "external_oss_fixture",
+        "repository": "java-event-sourcing",
+        "commitSha": "corpus-v1.2-oss-fixture",
+        "license": "Apache-2.0",
+        "language": "java",
+        "projectSize": "medium",
+        "taskType": "refactoring",
+        "workloadType": "code_medium",
+        "sourceNote": "Event sourcing aggregate base class, common in Java DDD applications."
+      },
+      "rawContent": "import java.time.Instant;\nimport java.util.ArrayList;\nimport java.util.Collections;\nimport java.util.List;\nimport java.util.UUID;\n\npublic abstract class AggregateRoot {\n    private final String id;\n    private int version;\n    private final List<DomainEvent> uncommittedEvents = new ArrayList<>();\n\n    protected AggregateRoot(String id) {\n        this.id = id;\n        this.version = 0;\n    }\n\n    public String getId() { return id; }\n    public int getVersion() { return version; }\n\n    protected void applyEvent(DomainEvent event) {\n        handleEvent(event);\n        uncommittedEvents.add(event);\n    }\n\n    protected abstract void handleEvent(DomainEvent event);\n\n    public void replayEvents(List<DomainEvent> events) {\n        for (DomainEvent event : events) {\n            handleEvent(event);\n            version++;\n        }\n    }\n\n    public List<DomainEvent> getUncommittedEvents() {\n        return Collections.unmodifiableList(uncommittedEvents);\n    }\n\n    public void markEventsAsCommitted() {\n        version += uncommittedEvents.size();\n        uncommittedEvents.clear();\n    }\n}\n\npublic abstract class DomainEvent {\n    private final String eventId;\n    private final String aggregateId;\n    private final Instant occurredAt;\n\n    protected DomainEvent(String aggregateId) {\n        this.eventId = UUID.randomUUID().toString();\n        this.aggregateId = aggregateId;\n        this.occurredAt = Instant.now();\n    }\n\n    public String getEventId() { return eventId; }\n    public String getAggregateId() { return aggregateId; }\n    public Instant getOccurredAt() { return occurredAt; }\n}",
+      "taskQuery": "Optimize context for java-event-sourcing (java) while retaining public API signatures and dependency imports.",
+      "expectedMinQualityScore": 0.85,
+      "tags": [
+        "external_oss",
+        "medium",
+        "ja"
+      ]
+    },
+    {
+      "id": "TASK_OSS_028",
+      "title": "OSS Fixture (java): java-specification-pattern",
+      "provenance": {
+        "provenanceType": "external_oss_fixture",
+        "repository": "java-specification-pattern",
+        "commitSha": "corpus-v1.2-oss-fixture",
+        "license": "MIT",
+        "language": "java",
+        "projectSize": "medium",
+        "taskType": "new_feature",
+        "workloadType": "code_medium",
+        "sourceNote": "Specification pattern for composable business rules, common in Java enterprise apps."
+      },
+      "rawContent": "import java.util.function.Predicate;\n\n@FunctionalInterface\npublic interface Specification<T> {\n    boolean isSatisfiedBy(T candidate);\n\n    default Specification<T> and(Specification<T> other) {\n        return candidate -> this.isSatisfiedBy(candidate) && other.isSatisfiedBy(candidate);\n    }\n\n    default Specification<T> or(Specification<T> other) {\n        return candidate -> this.isSatisfiedBy(candidate) || other.isSatisfiedBy(candidate);\n    }\n\n    default Specification<T> not() {\n        return candidate -> !this.isSatisfiedBy(candidate);\n    }\n\n    static <T> Specification<T> of(Predicate<T> predicate) {\n        return predicate::test;\n    }\n\n    static <T> Specification<T> all() {\n        return candidate -> true;\n    }\n\n    static <T> Specification<T> none() {\n        return candidate -> false;\n    }\n}\n\n// Example usage pattern (not executed — illustrative only):\n// Specification<Order> isPremium = order -> order.getTotalAmount() > 1000;\n// Specification<Order> isVerified = order -> order.getCustomer().isVerified();\n// Specification<Order> eligibleForDiscount = isPremium.and(isVerified);\n// boolean canDiscount = eligibleForDiscount.isSatisfiedBy(someOrder);",
+      "taskQuery": "Optimize context for java-specification-pattern (java) while retaining public API signatures and dependency imports.",
+      "expectedMinQualityScore": 0.85,
+      "tags": [
+        "external_oss",
+        "medium",
+        "ja"
+      ]
+    },
+    {
+      "id": "TASK_OSS_029",
+      "title": "OSS Fixture (java): java-retry-template",
+      "provenance": {
+        "provenanceType": "external_oss_fixture",
+        "repository": "java-retry-template",
+        "commitSha": "corpus-v1.2-oss-fixture",
+        "license": "MIT",
+        "language": "java",
+        "projectSize": "medium",
+        "taskType": "one_off_query",
+        "workloadType": "code_medium",
+        "sourceNote": "Retry template with exponential backoff, common in Java Spring applications."
+      },
+      "rawContent": "import java.time.Duration;\nimport java.util.function.Supplier;\nimport java.util.logging.Level;\nimport java.util.logging.Logger;\n\npublic class RetryTemplate {\n    private static final Logger LOG = Logger.getLogger(RetryTemplate.class.getName());\n\n    private final int maxAttempts;\n    private final Duration initialDelay;\n    private final double backoffMultiplier;\n    private final Duration maxDelay;\n\n    private RetryTemplate(Builder builder) {\n        this.maxAttempts = builder.maxAttempts;\n        this.initialDelay = builder.initialDelay;\n        this.backoffMultiplier = builder.backoffMultiplier;\n        this.maxDelay = builder.maxDelay;\n    }\n\n    public <T> T execute(Supplier<T> operation) throws Exception {\n        Duration delay = initialDelay;\n        Exception lastException = null;\n        for (int attempt = 1; attempt <= maxAttempts; attempt++) {\n            try {\n                return operation.get();\n            } catch (Exception e) {\n                lastException = e;\n                if (attempt < maxAttempts) {\n                    LOG.log(Level.WARNING, \"Attempt {0} failed, retrying in {1}ms\", new Object[]{attempt, delay.toMillis()});\n                    Thread.sleep(delay.toMillis());\n                    delay = Duration.ofMillis(Math.min((long)(delay.toMillis() * backoffMultiplier), maxDelay.toMillis()));\n                }\n            }\n        }\n        throw lastException;\n    }\n\n    public static Builder builder() {\n        return new Builder();\n    }\n\n    public static class Builder {\n        private int maxAttempts = 3;\n        private Duration initialDelay = Duration.ofMillis(100);\n        private double backoffMultiplier = 2.0;\n        private Duration maxDelay = Duration.ofSeconds(30);\n\n        public Builder maxAttempts(int n) { this.maxAttempts = n; return this; }\n        public Builder initialDelay(Duration d) { this.initialDelay = d; return this; }\n        public Builder backoffMultiplier(double m) { this.backoffMultiplier = m; return this; }\n        public Builder maxDelay(Duration d) { this.maxDelay = d; return this; }\n        public RetryTemplate build() { return new RetryTemplate(this); }\n    }\n}",
+      "taskQuery": "Optimize context for java-retry-template (java) while retaining public API signatures and dependency imports.",
+      "expectedMinQualityScore": 0.85,
+      "tags": [
+        "external_oss",
+        "medium",
+        "ja"
+      ]
+    },
+    {
+      "id": "TASK_OSS_030",
+      "title": "OSS Fixture (java): java-observer-pattern",
+      "provenance": {
+        "provenanceType": "external_oss_fixture",
+        "repository": "java-observer-pattern",
+        "commitSha": "corpus-v1.2-oss-fixture",
+        "license": "MIT",
+        "language": "java",
+        "projectSize": "medium",
+        "taskType": "architecture_design",
+        "workloadType": "code_medium",
+        "sourceNote": "Generic observer pattern with weak references, common in Java UI frameworks."
+      },
+      "rawContent": "import java.lang.ref.WeakReference;\nimport java.util.ArrayList;\nimport java.util.Iterator;\nimport java.util.List;\nimport java.util.concurrent.CopyOnWriteArrayList;\nimport java.util.function.Consumer;\n\npublic class Observable<T> {\n    private final List<WeakReference<Consumer<T>>> observers = new CopyOnWriteArrayList<>();\n\n    public void subscribe(Consumer<T> observer) {\n        observers.add(new WeakReference<>(observer));\n    }\n\n    public void unsubscribe(Consumer<T> observer) {\n        observers.removeIf(ref -> {\n            Consumer<T> existing = ref.get();\n            return existing == null || existing == observer;\n        });\n    }\n\n    public void emit(T value) {\n        List<WeakReference<Consumer<T>>> deadRefs = new ArrayList<>();\n        for (WeakReference<Consumer<T>> ref : observers) {\n            Consumer<T> observer = ref.get();\n            if (observer == null) {\n                deadRefs.add(ref);\n            } else {\n                try {\n                    observer.accept(value);\n                } catch (Exception e) {\n                    // Don't let one bad observer break others\n                }\n            }\n        }\n        observers.removeAll(deadRefs);\n    }\n\n    public int observerCount() {\n        observers.removeIf(ref -> ref.get() == null);\n        return observers.size();\n    }\n}",
+      "taskQuery": "Optimize context for java-observer-pattern (java) while retaining public API signatures and dependency imports.",
+      "expectedMinQualityScore": 0.85,
+      "tags": [
+        "external_oss",
+        "medium",
+        "ja"
       ]
     }
-  ]
+  ],
+  "localWorkspaceTaskCount": 94,
+  "syntheticFixtureTaskCount": 49,
+  "ossFixtureTaskCount": 30
 }

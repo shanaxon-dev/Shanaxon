@@ -8,6 +8,9 @@ function printHelp(version: string): void {
 
 Usage:
   shanaxon                         Start the MCP server over stdio (default for IDE/agent clients)
+  shanaxon gain [options]          Show tokens saved and cost estimate across all sessions
+  shanaxon last [options]          Show which files Shanaxon compressed in your last agent session
+  shanaxon verify <file> [opts]    Inspect exactly what was preserved/elided in a compressed file
   shanaxon init [--yes | -y]       Generate .shanaxon.json and register workspace MCP configs
   shanaxon read <file> [options]   Compress one file for an LLM (works without an MCP client)
   shanaxon map [dir] [options]     Compress a directory map (default: current directory)
@@ -20,6 +23,21 @@ Usage:
   shanaxon dashboard [--port N]    Start the local web analytics dashboard (default port: 3333)
   shanaxon --version | -v          Print version and exit
   shanaxon --help | -h             Show this help message and exit
+
+shanaxon gain options:
+  --model <name>                   Show cost estimate (e.g. --model claude-sonnet-4)
+  --today                          Filter to today only
+  --week                           Filter to last 7 days
+  --graph                          Show ASCII bar chart (last 30 days)
+  --workspace                      Use workspace ledger instead of global (~/.shanaxon)
+  --json                           Machine-readable JSON output
+
+shanaxon last options:
+  --all                            Show all files (default: top 10)
+  --json                           Machine-readable JSON output
+
+shanaxon verify options:
+  --json                           Machine-readable JSON output
 
 Standalone workflow options:
   --root <dir>                     Run against another repository without changing directory
@@ -69,6 +87,24 @@ async function main(): Promise<void> {
   if (cmd === 'init') {
     const { runInit } = await import('./cli/init');
     await runInit(args.slice(1));
+    return;
+  }
+
+  if (cmd === 'gain') {
+    const { runGain } = await import('./cli/gain');
+    await runGain(args.slice(1));
+    return;
+  }
+
+  if (cmd === 'last') {
+    const { runLast } = await import('./cli/last');
+    await runLast(args.slice(1));
+    return;
+  }
+
+  if (cmd === 'verify') {
+    const { runVerify } = await import('./cli/verify');
+    await runVerify(args.slice(1));
     return;
   }
 

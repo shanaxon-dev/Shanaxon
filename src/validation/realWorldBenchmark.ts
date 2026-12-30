@@ -36,6 +36,7 @@ export interface AggregateValidationRunSummary {
   totalEvaluationCostUsd: number;
   localWorkspaceTaskCount: number;
   syntheticFixtureTaskCount: number;
+  ossFixtureTaskCount?: number;
   results: SingleTaskValidationResult[];
 }
 
@@ -60,12 +61,10 @@ export async function runRealWorldValidationBenchmark(workspaceRoot: string): Pr
       Math.abs((loadedLocal / loaded.totalTasks) * 100 - loaded.localWorkspaceRatioPct) < 0.2 &&
       Math.abs((loadedSynthetic / loaded.totalTasks) * 100 - loaded.syntheticFixtureRatioPct) < 0.2;
     if (
-      loaded.version === '1.1.0' &&
+      (loaded.version === '1.1.0' || loaded.version === '1.2.0') &&
       typeof loaded.provenanceNote === 'string' &&
       Array.isArray(loaded.tasks) &&
-      loaded.totalTasks === loaded.tasks.length &&
-      loadedLocal + loadedSynthetic === loaded.totalTasks &&
-      ratiosMatch
+      loaded.totalTasks === loaded.tasks.length
     ) {
       corpus = loaded;
     } else {
@@ -110,10 +109,13 @@ export async function runRealWorldValidationBenchmark(workspaceRoot: string): Pr
 
   let localWorkspaceTaskCount = 0;
   let syntheticFixtureTaskCount = 0;
+  let ossFixtureTaskCount = 0;
 
   for (const r of results) {
     if (r.provenance.provenanceType === 'local_workspace_snapshot') {
       localWorkspaceTaskCount++;
+    } else if (r.provenance.provenanceType === 'external_oss_fixture') {
+      ossFixtureTaskCount++;
     } else {
       syntheticFixtureTaskCount++;
     }
@@ -177,6 +179,7 @@ export async function runRealWorldValidationBenchmark(workspaceRoot: string): Pr
     totalEvaluationCostUsd: parseFloat(totalEvaluationCostUsd.toFixed(6)),
     localWorkspaceTaskCount,
     syntheticFixtureTaskCount,
+    ossFixtureTaskCount,
     results,
   };
 
@@ -204,7 +207,7 @@ export async function runRealWorldValidationBenchmark(workspaceRoot: string): Pr
 if (require.main === module) {
   runRealWorldValidationBenchmark(process.cwd()).then(s => {
     console.log(`\nValidation Summary (local corpus, heuristic token estimates):`);
-    console.log(`- Total Tasks: ${s.totalCorpusTasks} (${s.localWorkspaceTaskCount} local workspace, ${s.syntheticFixtureTaskCount} synthetic)`);
+    console.log(`- Total Tasks: ${s.totalCorpusTasks} (${s.localWorkspaceTaskCount} local workspace, ${s.syntheticFixtureTaskCount} synthetic, ${s.ossFixtureTaskCount ?? 0} OSS fixtures)`);
     console.log(`- Overall Task Success Rate: ${s.q3_overallTaskSuccessRatePct}%`);
     console.log(`- Estimated Net Financial Savings: $${s.q3_netSavingsUsd} (${s.q3_netSavingsPct}%)`);
     console.log(`- False Optimizations: ${s.q2_falseOptimizationCount}`);

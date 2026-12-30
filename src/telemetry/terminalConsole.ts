@@ -56,6 +56,7 @@ No optimization records found yet. Run scans or queries first.
   const { pricing, isFallback } = registry.getPricingWithFallback(undefined, pricingModel, 'claude-sonnet-4');
   const ratePerToken = pricing.inputCostPerMillion / 1_000_000;
   const pricingDisplayName = registry.formatDisplayLabel(pricing, isFallback);
+  const pricingStaleWarning = registry.getStalenessWarning(pricing);
 
   const rawCost = rawCumulative * ratePerToken;
   const compressedCost = minimizedCumulative * ratePerToken;
@@ -97,7 +98,7 @@ Minimized Context Cost     : $${compressedCost.toFixed(4)}
 Estimated Cash Saved       : $${usdSaved.toFixed(4)}
 Projected Monthly Savings  : $${projectedMonthlySavings.toFixed(2)} (at 1,000 calls/mo)
 Active Pricing Model       : ${pricingDisplayName}
-Note                       : Token counts are local heuristic estimates, not provider-billed usage or verified total conversation-token savings.${zeroSavingsNote}
+${pricingStaleWarning ? `Pricing Staleness Warning  : ${pricingStaleWarning}\n` : ''}Note                       : Token counts are local heuristic estimates, not provider-billed usage or verified total conversation-token savings.${zeroSavingsNote}
 -----------------------------------------------------------
 Recent Operations (latest ${recentOperations.length} of ${totalCommands}):
 ${recentLines.join('\n')}

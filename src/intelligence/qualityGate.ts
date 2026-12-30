@@ -318,20 +318,77 @@ function extractConstraintComments(text: string): Set<string> {
   return constraints;
 }
 
+// ─── Request-scoped cache ────────────────────────────────────────────────────
+// Avoids redundant computation when the same (original, compressed, tier, floor)
+// tuple is evaluated more than once within a single request.
+// Pass a shared Map created per-request; omit it to skip caching.
+
+function makeCacheKey(
+  original: string,
+  compressed: string,
+  tier: CompressionTier,
+  floor: number,
+): string {
+  // A lightweight key: lengths + first/last 32 chars + tier + floor.
+  // Full content hashing is unnecessary for a per-request cache; collision
+  // risk within a single request is negligible.
+  const oSnip = original.slice(0, 32) + original.slice(-32);
+  const cSnip = compressed.slice(0, 32) + compressed.slice(-32);
+  return `${original.length}:${oSnip}|${compressed.length}:${cSnip}|${tier}|${floor}`;
+}
+
 /**
  * Evaluates whether an optimization output meets multi-signal quality gate safety criteria.
  * Signals assessed: API-Surface Retention (30%), Full Symbol Retention (20%), Dependency Retention (20%),
  * Signature Parameter Retention (20%), Constraint Comments (10%).
+ *
+ * @param requestCache  Optional request-scoped Map for deduplication. Create one Map per
+ *                      request and pass it to every evaluateQualityGate call in that request.
+ *                      Omit (or pass undefined) to skip caching.
  */
 export function evaluateQualityGate(
   originalContent: string,
   compressedContent: string,
   taskProfile: TaskProfile,
   requestedTier: CompressionTier = 'aggressive',
-  minRetentionScore?: number
+  minRetentionScore?: number,
+  requestCache?: Map<string, QualityGateResult>,
 ): QualityGateResult {
   const warnings: string[] = [];
   const threshold = minRetentionScore ?? taskProfile.minRetentionThreshold ?? 0.80;
+
+  // ── Request-scoped cache check ───────────────────────────────────────────
+  if (requestCache) {
+    const key = makeCacheKey(originalContent, compressedContent, requestedTier, threshold);
+    const cached = requestCache.get(key);
+    if (cached) return cached;
+    // Store result after computation (see bottom of function).
+    // We capture the key and store inline at the return site.
+    const result = _evaluateQualityGateInner(
+      originalContent, compressedContent, taskProfile, requestedTier, threshold, warnings,
+    );
+    requestCache.set(key, result);
+    return result;
+  }
+
+  return _evaluateQualityGateInner(
+    originalContent, compressedContent, taskProfile, requestedTier, threshold, warnings,
+  );
+}
+
+/**
+ * Inner implementation — called by evaluateQualityGate after cache check.
+ * Not exported; use evaluateQualityGate.
+ */
+function _evaluateQualityGateInner(
+  originalContent: string,
+  compressedContent: string,
+  taskProfile: TaskProfile,
+  requestedTier: CompressionTier,
+  threshold: number,
+  _warnings: string[],  // warnings array passed in but rebuilt fresh below
+): QualityGateResult {
+  const warnings: string[] = [];
 
   if (!originalContent || originalContent.trim().length === 0) {
     return {

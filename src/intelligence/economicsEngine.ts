@@ -216,7 +216,33 @@ export class ModelPricingRegistry {
     if (!pricing || !pricing.pricingKnown) {
       return 'PRICE_UNAVAILABLE';
     }
+    // Mark as stale if the effectiveFrom date is older than STALE_AFTER_DAYS.
+    if (this.isPricingStale(pricing)) {
+      return 'STALE';
+    }
     return 'KNOWN';
+  }
+
+  /** Number of days after effectiveFrom before pricing is considered stale. */
+  static STALE_AFTER_DAYS = 90;
+
+  public isPricingStale(pricing: ModelPricing): boolean {
+    if (!pricing.effectiveFrom) return false;
+    const effectiveDate = new Date(pricing.effectiveFrom).getTime();
+    if (Number.isNaN(effectiveDate)) return false;
+    const ageMs = Date.now() - effectiveDate;
+    const ageDays = ageMs / (1000 * 60 * 60 * 24);
+    return ageDays > ModelPricingRegistry.STALE_AFTER_DAYS;
+  }
+
+  /**
+   * Returns a human-readable staleness warning string, or null if pricing is current.
+   */
+  public getStalenessWarning(pricing: ModelPricing): string | null {
+    if (!this.isPricingStale(pricing)) return null;
+    const effectiveDate = new Date(pricing.effectiveFrom);
+    const dateStr = effectiveDate.toISOString().slice(0, 10);
+    return `Pricing for ${pricing.model} may be outdated (last updated ${dateStr}, >${ModelPricingRegistry.STALE_AFTER_DAYS} days ago). Verify at provider pricing page; cost estimates are approximate.`;
   }
 }
 
@@ -253,6 +279,10 @@ export function calculateModelCost(options: CalculateModelCostOptions): CostBrea
   const retryCost = options.retryCost || 0;
   const totalCost = inputCost + outputCost + retryCost;
 
+  // Use STALE status so callers know the dollar figures are approximate.
+  const pricingStatus: import('../types').PricingStatus =
+    registry.isPricingStale(pricing) ? 'STALE' : 'KNOWN';
+
   return {
     inputTokens: options.inputTokens,
     outputTokens: options.outputTokens,
@@ -260,7 +290,7 @@ export function calculateModelCost(options: CalculateModelCostOptions): CostBrea
     outputCost: parseFloat(outputCost.toFixed(6)),
     retryCost: parseFloat(retryCost.toFixed(6)),
     totalCost: parseFloat(totalCost.toFixed(6)),
-    pricingStatus: 'KNOWN',
+    pricingStatus,
   };
 }
 

@@ -3,7 +3,7 @@ import * as path from 'path';
 import { TaskType } from '../types';
 
 export interface CorpusTaskProvenance {
-  provenanceType: 'local_workspace_snapshot' | 'synthetic_fixture';
+  provenanceType: 'local_workspace_snapshot' | 'synthetic_fixture' | 'external_oss_fixture';
   repository: string;
   commitSha: string;
   license: string;

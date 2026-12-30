@@ -1,6 +1,6 @@
 import * as path from 'path';
 import { promises as fs, existsSync } from 'fs';
-import { autoConfigureMcp } from '../cli/init';
+import { writeAgentConfig, getAgentDefinitions, detectInstalledAgents } from '../cli/init';
 
 async function runTests() {
   console.log("=== Running P2: Product & DX Improvements Verification ===");
@@ -31,19 +31,31 @@ async function runTests() {
   await fs.mkdir(tempDir, { recursive: true });
 
   try {
-    const configResults = await autoConfigureMcp(tempDir);
-    console.log(`Configured ${configResults.length} platform MCP config files.`);
+    // Use new writeAgentConfig API — test writing a custom agent config to tempDir.
+    const { getAgentDefinitions, writeAgentConfig } = await import('../cli/init');
+    const agents = getAgentDefinitions();
+    // Write config for gemini-cli to verify the JSON merge logic.
+    const geminiAgent = agents.find((a) => a.name === 'gemini-cli');
+    if (!geminiAgent) throw new Error('gemini-cli agent definition not found');
+    // Override config path to point to tempDir for the test.
+    const testAgent = {
+      ...geminiAgent,
+      configPaths: [path.resolve(tempDir, '.gemini', 'mcp.json')],
+    };
+    const result = await writeAgentConfig(testAgent, { dryRun: false });
+    console.log(`Config write result: ${result.status}`);
+    if (result.status === 'error') throw new Error(`writeAgentConfig failed: ${result.error}`);
 
-    const geminiMcpPath = path.resolve(tempDir, '.gemini/mcp.json');
+    const geminiMcpPath = path.resolve(tempDir, '.gemini', 'mcp.json');
     if (!existsSync(geminiMcpPath)) {
-      throw new Error("autoConfigureMcp failed to generate .gemini/mcp.json!");
+      throw new Error('writeAgentConfig did not create .gemini/mcp.json');
     }
 
     const mcpData = JSON.parse(await fs.readFile(geminiMcpPath, 'utf-8'));
-    console.log(`Generated MCP Server Command: ${mcpData.mcpServers?.tokenist?.command}`);
-    if (!mcpData.mcpServers?.tokenist || mcpData.mcpServers.tokenist.command !== 'npx') {
-      throw new Error("Generated MCP JSON definition is invalid!");
+    if (!mcpData.mcpServers?.shanaxon || mcpData.mcpServers.shanaxon.command !== 'npx') {
+      throw new Error('Generated MCP JSON definition is invalid!');
     }
+    console.log(`Generated MCP Server Command: ${mcpData.mcpServers?.shanaxon?.command}`);
   } finally {
     await fs.rm(tempDir, { recursive: true, force: true }).catch(() => {});
   }
